@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Meridian — Portfolio Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#070d14;--surface:#0b1520;--card:#0f1e30;--card2:#0c1826;
+  --border:#1a2e44;--border2:#243d57;
+  --accent:#00d09c;--accent2:#00b386;
+  --red:#ff4d6d;--gold:#f0b429;--blue:#3b82f6;--purple:#8b5cf6;
+  --text:#e8f4fd;--text2:#9bb8cc;--muted:#4e6d84;
+  --r:10px;--rl:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+
+/* ══════════════════════════════════════════
+   TOP NAVIGATION BAR (Meridian style)
+══════════════════════════════════════════ */
+.topnav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  height:60px;
+  display:flex;align-items:center;
+  padding:0 24px;gap:0;
+}
+.nav-logo{
+  display:flex;align-items:center;gap:10px;
+  margin-right:32px;flex-shrink:0;
+}
+.nav-logo-icon{
+  width:32px;height:32px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;color:#000;font-family:'Space Mono',monospace;
+}
+.nav-logo-text{font-size:16px;font-weight:700;color:var(--text);letter-spacing:-.5px}
+.nav-logo-text span{color:var(--accent)}
+
+/* Nav tabs */
+.nav-tabs{display:flex;align-items:center;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.ntab{
+  flex-shrink:0;display:flex;align-items:center;gap:7px;
+  padding:6px 14px;border-radius:8px;border:none;background:none;
+  color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;
+  transition:all .15s;white-space:nowrap;font-family:'Space Grotesk',sans-serif;
+  position:relative;
+}
+.ntab:hover{background:rgba(255,255,255,.04);color:var(--text2)}
+.ntab.active{color:var(--accent);background:rgba(0,208,156,.08)}
+.ntab.active::after{content:'';position:absolute;bottom:-11px;left:0;right:0;height:2px;background:var(--accent);border-radius:2px}
+.ntab .badge{font-size:9px;background:var(--border2);color:var(--text2);padding:1px 6px;border-radius:99px;font-family:'Space Mono',monospace}
+.ntab.active .badge{background:rgba(0,208,156,.2);color:var(--accent)}
+
+/* Nav right */
+.nav-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
+.nav-date{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace}
+.nav-import-btn{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 14px;background:rgba(0,208,156,.1);
+  border:1px solid rgba(0,208,156,.25);border-radius:8px;
+  color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;
+  transition:all .2s;font-family:'Space Grotesk',sans-serif;
+}
+.nav-import-btn:hover{background:rgba(0,208,156,.18)}
+.nav-user{
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:#000;cursor:pointer;flex-shrink:0;
+}
+
+/* ══════════════════════════════════════════
+   MAIN CONTENT
+══════════════════════════════════════════ */
+.main{margin-top:60px;padding:24px;max-width:1400px;margin-left:auto;margin-right:auto}
+
+/* ══════════════════════════════════════════
+   PAGES
+══════════════════════════════════════════ */
+.page{display:none}.page.active{display:block}
+
+/* ══════════════════════════════════════════
+   DASHBOARD HERO — ticker strip
+══════════════════════════════════════════ */
+.hero-strip{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:12px;
+  margin-bottom:20px;
+}
+.hero-card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--rl);
+  padding:16px 18px;position:relative;overflow:hidden;transition:border-color .2s;
+}
+.hero-card:hover{border-color:var(--border2)}
+.hero-card::before{content:'';position:absolute;top:0;right:0;width:50px;height:50px;
+  border-radius:0 var(--rl) 0 50px;opacity:.07}
+.hero-card.c-green::before{background:var(--accent)}
+.hero-card.c-red::before{background:var(--red)}
+.hero-card.c-gold::before{background:var(--gold)}
+.hero-card.c-blue::before{background:var(--blue)}
+.hero-card.c-purple::before{background:var(--purple)}
+.hc-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:8px}
+.hc-val{font-size:20px;font-weight:700;font-family:'Space Mono',monospace;line-height:1}
+.hc-sub{font-size:10px;color:var(--muted);margin-top:5px}
+.hc-icon{position:absolute;top:14px;right:14px;font-size:18px;opacity:.35}
+
+/* ══════════════════════════════════════════
+   PNL HERO BANNER
+══════════════════════════════════════════ */
+.pnl-banner{
+  display:grid;grid-template-columns:1fr repeat(4,auto);gap:0;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--rl);
+  padding:0;margin-bottom:20px;overflow:hidden;
+}
+.pnl-main{padding:18px 22px;border-right:1px solid var(--border)}
+.pnl-main-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px}
+.pnl-main-val{font-size:30px;font-weight:700;font-family:'Space Mono',monospace}
+.pnl-stat{padding:18px 20px;text-align:center;border-right:1px solid var(--border)}
+.pnl-stat:last-child{border-right:none}
+.pnl-stat-val{font-size:16px;font-weight:700;font-family:'Space Mono',monospace}
+.pnl-stat-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:4px}
+
+/* ══════════════════════════════════════════
+   CHARTS GRID
+══════════════════════════════════════════ */
+.charts-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:20px}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--rl);padding:18px}
+.chart-title{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.chart-sub{font-size:11px;color:var(--muted);margin-bottom:14px}
+
+/* ══════════════════════════════════════════
+   QUICK STATS ROW (below charts)
+══════════════════════════════════════════ */
+.quick-stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+
+/* ══════════════════════════════════════════
+   SECTION HEADERS
+══════════════════════════════════════════ */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.sec-title{font-size:15px;font-weight:700}
+.sec-count{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;background:var(--border);padding:3px 10px;border-radius:99px}
+.sec-search{
+  flex:1;max-width:240px;
+  background:var(--card2);border:1px solid var(--border);border-radius:8px;
+  padding:7px 12px;color:var(--text);font-size:12px;font-family:'Space Grotesk',sans-serif;
+  outline:none;
+}
+.sec-search:focus{border-color:var(--border2)}
+.sec-search::placeholder{color:var(--muted)}
+
+/* ══════════════════════════════════════════
+   FILTER TABS
+══════════════════════════════════════════ */
+.ftabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.ftab{
+  padding:5px 13px;border-radius:99px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);font-size:11px;font-weight:600;
+  cursor:pointer;transition:all .15s;font-family:'Space Grotesk',sans-serif;
+  text-transform:uppercase;letter-spacing:.5px;
+}
+.ftab:hover{border-color:var(--border2);color:var(--text2)}
+.ftab.on{background:var(--accent);border-color:var(--accent);color:#000}
+.ftab.on-red{background:var(--red);border-color:var(--red);color:#fff}
+.ftab.on-gold{background:var(--gold);border-color:var(--gold);color:#000}
+
+/* ══════════════════════════════════════════
+   STOCK CARDS GRID
+══════════════════════════════════════════ */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.scard{
+  background:var(--card2);border:1px solid var(--border);border-radius:var(--r);
+  padding:13px 15px;cursor:pointer;transition:all .18s;
+}
+.scard:hover{border-color:rgba(0,208,156,.4);transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,0,0,.3)}
+.scard-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+.scard-sym{font-size:13px;font-weight:700;font-family:'Space Mono',monospace}
+.scard-name{font-size:10px;color:var(--muted);margin-top:2px;max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard-badges{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.badge{font-size:9px;padding:2px 7px;border-radius:99px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.b-buy{background:rgba(0,208,156,.1);color:var(--accent)}
+.b-sell{background:rgba(255,77,109,.1);color:var(--red)}
+.b-hold{background:rgba(240,180,41,.1);color:var(--gold)}
+.b-exit{background:rgba(90,122,146,.1);color:var(--muted)}
+.b-urgent{background:rgba(240,180,41,.12);color:var(--gold)}
+.scard-pnl{text-align:right}
+.scard-pnl-val{font-size:13px;font-weight:700;font-family:'Space Mono',monospace}
+.scard-pnl-pct{font-size:10px;font-family:'Space Mono',monospace;margin-top:2px}
+.scard-bar{height:3px;background:var(--border);border-radius:99px;overflow:hidden;margin:6px 0}
+.scard-bar-fill{height:100%;border-radius:99px;transition:width .4s}
+.scard-meta{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-family:'Space Mono',monospace}
+.g{color:var(--accent)}.r{color:var(--red)}.gold{color:var(--gold)}
+
+/* ══════════════════════════════════════════
+   TABLE
+══════════════════════════════════════════ */
+.tbl-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:var(--card);padding:10px 14px;text-align:left;font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--text2)}
+td{padding:9px 14px;border-bottom:1px solid rgba(26,46,68,.5);color:var(--text);font-family:'Space Mono',monospace;font-size:11px;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(0,208,156,.025)}
+.sort-arrow{margin-left:4px;opacity:.4;font-size:9px}
+.sort-arrow.asc{opacity:1;color:var(--accent)}
+.sort-arrow.desc{opacity:1;color:var(--accent)}
+
+/* ══════════════════════════════════════════
+   WATCHLIST PAGE
+══════════════════════════════════════════ */
+.watchlist-form{background:var(--card);border:1px solid var(--border);border-radius:var(--rl);padding:16px 18px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wl-input{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:9px 14px;color:var(--text);font-size:13px;font-family:'Space Grotesk',sans-serif;outline:none;flex:1;min-width:120px}
+.wl-input:focus{border-color:var(--accent)}
+.wl-btn{padding:9px 18px;background:var(--accent);border:none;border-radius:8px;color:#000;font-size:13px;font-weight:700;cursor:pointer;font-family:'Space Grotesk',sans-serif;white-space:nowrap}
+.wl-card{background:var(--card2);border:1px solid var(--border);border-radius:var(--r);padding:12px 15px;display:flex;align-items:center;gap:12px;margin-bottom:8px;transition:all .15s}
+.wl-card:hover{border-color:var(--border2)}
+.wl-sym{font-size:14px;font-weight:700;font-family:'Space Mono',monospace;flex:1}
+.wl-note{font-size:11px;color:var(--muted);flex:2}
+.wl-ltp{font-size:14px;font-weight:700;font-family:'Space Mono',monospace;color:var(--gold)}
+.wl-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px;transition:color .15s}
+.wl-del:hover{color:var(--red)}
+
+/* ══════════════════════════════════════════
+   NOTES PAGE
+══════════════════════════════════════════ */
+.note-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.note-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.note-sym{font-size:13px;font-weight:700;font-family:'Space Mono',monospace;color:var(--accent)}
+.note-date{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace}
+.note-text{font-size:12px;color:var(--text2);line-height:1.6}
+.note-form{background:var(--card);border:1px solid var(--border);border-radius:var(--rl);padding:16px 18px;margin-bottom:16px}
+.note-textarea{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:13px;font-family:'Space Grotesk',sans-serif;outline:none;resize:vertical;min-height:80px;margin-top:8px}
+.note-textarea:focus{border-color:var(--accent)}
+
+/* ══════════════════════════════════════════
+   GOALS PAGE
+══════════════════════════════════════════ */
+.goal-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.goal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.goal-name{font-size:13px;font-weight:600}
+.goal-target{font-size:12px;font-family:'Space Mono',monospace;color:var(--gold)}
+.goal-bar{height:8px;background:var(--border);border-radius:99px;overflow:hidden;margin:8px 0}
+.goal-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--blue));transition:width .5s}
+.goal-meta{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;display:flex;justify-content:space-between}
+
+/* ══════════════════════════════════════════
+   JOURNEY MODAL
+══════════════════════════════════════════ */
+.moverlay{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(8px);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px}
+.moverlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px;width:100%;max-width:600px;max-height:90vh;display:flex;flex-direction:column;transform:scale(.96);transition:transform .2s;position:relative}
+.moverlay.open .modal{transform:scale(1)}
+.modal-hdr{padding:18px 22px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+.modal-sym{font-size:22px;font-weight:700;font-family:'Space Mono',monospace}
+.modal-name{font-size:11px;color:var(--muted);margin-top:3px}
+.modal-close{position:absolute;top:14px;right:16px;background:var(--border);border:none;color:var(--text2);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.modal-close:hover{background:var(--red);color:#fff}
+.modal-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:0;flex-shrink:0;border-bottom:1px solid var(--border)}
+.mstat{padding:12px;text-align:center;border-right:1px solid var(--border)}
+.mstat:last-child{border-right:none}
+.mstat-val{font-size:12px;font-weight:700;font-family:'Space Mono',monospace}
+.mstat-lbl{font-size:8px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.6px}
+.modal-body{flex:1;overflow-y:auto;padding:18px 22px}
+
+/* Journey tree */
+.journey{position:relative}
+.jnode{position:relative;padding-left:30px;margin-bottom:1px}
+.jnode::before{content:'';position:absolute;left:11px;top:0;bottom:0;width:2px;background:linear-gradient(var(--border2),var(--border))}
+.jnode:last-child::before{height:26px}
+.jdot{position:absolute;left:4px;top:17px;width:15px;height:15px;border-radius:50%;border:2px solid;background:var(--surface);z-index:1;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700}
+.jdot.buy{border-color:var(--accent);color:var(--accent)}
+.jdot.sell{border-color:var(--red);color:var(--red)}
+.jdot.avg{border-color:var(--gold);color:var(--gold)}
+.jdot.done{border-color:var(--muted);color:var(--muted)}
+.jcard{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:11px 13px;margin:5px 0}
+.jcard-date{font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:4px;text-transform:uppercase}
+.jcard-action{font-size:12px;font-weight:600;margin-bottom:3px}
+.jcard-detail{font-size:11px;color:var(--muted);line-height:1.7;font-family:'Space Mono',monospace}
+.jcard-pnl{margin-top:7px;padding-top:7px;border-top:1px solid var(--border);font-size:13px;font-weight:700;font-family:'Space Mono',monospace}
+.javg{background:rgba(240,180,41,.06);border:1px dashed rgba(240,180,41,.25);border-radius:7px;padding:7px 11px;margin:3px 0;font-size:10px;color:var(--gold);font-family:'Space Mono',monospace}
+.jmile{background:rgba(90,122,146,.08);border:1px solid var(--border);border-radius:7px;padding:6px 11px;margin:3px 0;font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;text-align:center}
+
+/* ══════════════════════════════════════════
+   IMPORT MODAL
+══════════════════════════════════════════ */
+.imp-modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;position:relative}
+.imp-hdr{padding:18px 22px 14px;border-bottom:1px solid var(--border)}
+.imp-body{padding:18px 22px}
+.drop-zone{border:2px dashed var(--border2);border-radius:var(--r);padding:30px 20px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(0,208,156,.04)}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.fmt-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.fmt-tag{padding:3px 9px;border-radius:99px;border:1px solid var(--border2);font-size:10px;color:var(--muted);font-family:'Space Mono',monospace}
+.imp-bar-wrap{height:5px;background:var(--border);border-radius:99px;overflow:hidden;margin:12px 0;display:none}
+.imp-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--blue));border-radius:99px;width:0;transition:width .3s}
+.btn-prim{width:100%;padding:13px;background:var(--accent);border:none;border-radius:var(--r);color:#000;font-size:14px;font-weight:700;cursor:pointer;font-family:'Space Grotesk',sans-serif;transition:all .15s}
+.btn-prim:hover{background:var(--accent2)}
+.btn-prim:disabled{opacity:.4;cursor:not-allowed}
+.btn-ghost{width:100%;padding:11px;background:transparent;border:1px solid var(--border);border-radius:var(--r);color:var(--muted);font-size:13px;cursor:pointer;font-family:'Space Grotesk',sans-serif;margin-top:8px;transition:all .15s}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ══════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════ */
+@media(max-width:1100px){.hero-strip{grid-template-columns:repeat(3,1fr)}.charts-grid{grid-template-columns:1fr}}
+@media(max-width:768px){
+  .hero-strip{grid-template-columns:1fr 1fr}
+  .pnl-banner{grid-template-columns:1fr;border-radius:var(--r)}
+  .pnl-stat{border-right:none;border-top:1px solid var(--border);text-align:left;display:flex;align-items:center;justify-content:space-between}
+  .modal-stats{grid-template-columns:repeat(3,1fr)}
+  .main{padding:16px}
+  .ntab span:not(.badge){display:none}
+  .ntab{padding:6px 10px}
+  .quick-stats{grid-template-columns:1fr}
+}
+@media(max-width:480px){.hero-strip{grid-template-columns:1fr}.sgrid{grid-template-columns:1fr}}
+
+/* ══════════════════════════════════════════
+   ANIMATIONS
+══════════════════════════════════════════ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.page.active>*{animation:fadeUp .25s ease both}
+
+/* Empty state */
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-icon{font-size:44px;display:block;margin-bottom:12px;opacity:.35}
+.empty-text{font-size:14px}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--accent);color:var(--text);padding:12px 20px;border-radius:10px;font-size:13px;z-index:999;animation:fadeUp .3s ease;max-width:320px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+
+/* LTP input */
+.ltp-in{background:rgba(240,180,41,.06);border:1px solid rgba(240,180,41,.2);border-radius:7px;padding:5px 11px;font-family:'Space Mono',monospace;font-size:12px;color:var(--gold);outline:none}
+.ltp-in:focus{border-color:var(--gold)}
+
+/* Segment bar */
+.seg-bar{height:9px;border-radius:99px;overflow:hidden;display:flex;margin:10px 0}
+.seg{height:100%;transition:width .5s ease}
+
+/* Input generic */
+.inp{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 13px;color:var(--text);font-size:13px;font-family:'Space Grotesk',sans-serif;outline:none;width:100%}
+.inp:focus{border-color:var(--accent)}
+.inp::placeholder{color:var(--muted)}
+
+/* Regret calculator special */
+.regret-card{background:var(--card);border:1px solid var(--border);border-radius:var(--rl);padding:18px;margin-bottom:12px}
+.regret-header{font-size:13px;font-weight:600;margin-bottom:14px}
+.regret-result{margin-top:14px;padding:12px;background:var(--card2);border-radius:var(--r);font-family:'Space Mono',monospace;font-size:13px;line-height:1.8}
+
+/* Holding sector chart */
+.sector-row{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.sector-name{font-size:11px;color:var(--text2);width:100px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sector-track{flex:1;height:7px;background:var(--border);border-radius:99px;overflow:hidden}
+.sector-fill{height:100%;border-radius:99px;transition:width .5s}
+.sector-val{font-size:11px;font-family:'Space Mono',monospace;color:var(--muted);width:70px;text-align:right;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     TOP NAVIGATION
+══════════════════════════════════════════ -->
+<nav class="topnav">
+  <div class="nav-logo">
+    <div class="nav-logo-icon">M</div>
+    <div class="nav-logo-text">Meridi<span>an</span></div>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="ntab active" id="ntab-dashboard" onclick="showPage('dashboard',this)">
+      ▦ <span>Dashboard</span>
+    </button>
+    <button class="ntab" id="ntab-holding" onclick="showPage('holding',this)">
+      ◉ <span>Holding</span> <span class="badge" id="nb-holding">86</span>
+    </button>
+    <button class="ntab" id="ntab-sold" onclick="showPage('sold',this)">
+      ↗ <span>Sold</span> <span class="badge" id="nb-sold">0</span>
+    </button>
+    <button class="ntab" id="ntab-profit" onclick="showPage('profit',this)">
+      ▲ <span>Profit</span> <span class="badge" id="nb-profit">0</span>
+    </button>
+    <button class="ntab" id="ntab-loss" onclick="showPage('loss',this)">
+      ▼ <span>Loss</span> <span class="badge" id="nb-loss">0</span>
+    </button>
+    <button class="ntab" id="ntab-bought" onclick="showPage('bought',this)">
+      ↘ <span>Buy History</span>
+    </button>
+    <button class="ntab" id="ntab-cashflow" onclick="showPage('cashflow',this)">
+      ⇄ <span>Cash Flow</span>
+    </button>
+    <button class="ntab" id="ntab-watchlist" onclick="showPage('watchlist',this)">
+      👁 <span>Watchlist</span>
+    </button>
+    <button class="ntab" id="ntab-regret" onclick="showPage('regret',this)">
+      💭 <span>Regret Calc</span>
+    </button>
+    <button class="ntab" id="ntab-notes" onclick="showPage('notes',this)">
+      📝 <span>Notes</span>
+    </button>
+    <button class="ntab" id="ntab-goals" onclick="showPage('goals',this)">
+      🎯 <span>Goals</span>
+    </button>
+  </div>
+
+  <div class="nav-right">
+    <div class="nav-date" id="navDate"></div>
+    <button class="nav-import-btn" onclick="openImport()">⬆ Import</button>
+    <div class="nav-user" title="Chinmaysing Munot">CM</div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════
+     MAIN CONTENT
+══════════════════════════════════════════ -->
+<div class="main">
+
+  <!-- ════════ DASHBOARD ════════ -->
+  <div class="page active" id="page-dashboard">
+    <div class="hero-strip" id="heroStrip"></div>
+    <div class="pnl-banner" id="pnlBanner"></div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Investment Timeline</div>
+        <div class="chart-sub">Monthly invested (buy) vs received (sell)</div>
+        <canvas id="timelineChart" height="200"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Portfolio Allocation</div>
+        <div class="chart-sub">Top holdings by invested value</div>
+        <canvas id="donutChart" height="200"></canvas>
+      </div>
+    </div>
+    <div class="quick-stats">
+      <div class="chart-card">
+        <div class="chart-title">Top 5 Gainers</div>
+        <div class="chart-sub">By realized P&L</div>
+        <div id="topGainers"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top 5 Biggest Losses</div>
+        <div class="chart-sub">By realized P&L</div>
+        <div id="topLosers"></div>
+      </div>
+    </div>
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="chart-title">Capital Breakdown</div>
+      <div class="chart-sub">Where all your money went</div>
+      <div class="seg-bar" id="segBar"></div>
+      <div id="segLegend" style="display:flex;gap:16px;flex-wrap:wrap;font-size:11px;margin-top:8px"></div>
+    </div>
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="chart-title">Sector Breakdown</div>
+      <div class="chart-sub">Investment by exchange / stock group</div>
+      <div id="sectorChart"></div>
+    </div>
+  </div>
+
+  <!-- ════════ HOLDING ════════ -->
+  <div class="page" id="page-holding">
+    <div id="holdingBanner" style="margin-bottom:16px"></div>
+    <div class="ftabs">
+      <button class="ftab on" onclick="fHolding('all',this)">All</button>
+      <button class="ftab" onclick="fHolding('profit',this)">In Profit</button>
+      <button class="ftab" onclick="fHolding('loss',this)">In Loss</button>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)">
+        Set LTP: <input class="ltp-in" id="ltpSym" placeholder="SYMBOL" style="width:80px;text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
+        <input class="ltp-in" id="ltpVal" type="number" placeholder="₹" onchange="setLTP()" style="width:80px">
+      </div>
+    </div>
+    <div class="sec-hdr">
+      <div class="sec-title">Current Holdings</div>
+      <input class="sec-search" placeholder="🔍 Search symbol or name..." oninput="searchGrid('holdingGrid',this.value)">
+      <div class="sec-count" id="holdingCount"></div>
+    </div>
+    <div class="sgrid" id="holdingGrid"></div>
+  </div>
+
+  <!-- ════════ SOLD ════════ -->
+  <div class="page" id="page-sold">
+    <div id="soldBanner" style="margin-bottom:16px"></div>
+    <div class="ftabs">
+      <button class="ftab on" onclick="fSold('all',this)">All Sold</button>
+      <button class="ftab" onclick="fSold('profit',this)">Sold at Profit</button>
+      <button class="ftab on-red" onclick="fSold('loss',this)" style="background:transparent;color:var(--muted)">Sold at Loss</button>
+      <button class="ftab on-gold" onclick="fSold('urgent',this)" style="background:transparent;color:var(--muted)">⚠️ Urgent Sales</button>
+    </div>
+    <div class="sec-hdr">
+      <div class="sec-title">Sold Stocks</div>
+      <input class="sec-search" placeholder="🔍 Search..." oninput="searchGrid('soldGrid',this.value)">
+      <div class="sec-count" id="soldCount"></div>
+    </div>
+    <div class="sgrid" id="soldGrid"></div>
+  </div>
+
+  <!-- ════════ PROFIT ════════ -->
+  <div class="page" id="page-profit">
+    <div id="profitBanner" style="margin-bottom:16px"></div>
+    <div class="ftabs">
+      <button class="ftab on" onclick="fProfit('all',this)">All Profitable</button>
+      <button class="ftab" onclick="fProfit('realized',this)">Sold at Profit</button>
+      <button class="ftab" onclick="fProfit('holding',this)">Holding Profit</button>
+    </div>
+    <div class="sec-hdr">
+      <div class="sec-title">Profit Stocks</div>
+      <input class="sec-search" placeholder="🔍 Search..." oninput="searchGrid('profitGrid',this.value)">
+    </div>
+    <div class="sgrid" id="profitGrid"></div>
+  </div>
+
+  <!-- ════════ LOSS ════════ -->
+  <div class="page" id="page-loss">
+    <div id="lossBanner" style="margin-bottom:16px"></div>
+    <div class="ftabs">
+      <button class="ftab on" onclick="fLoss('all',this)">All Loss</button>
+      <button class="ftab" onclick="fLoss('realized',this)">Sold at Loss</button>
+      <button class="ftab" onclick="fLoss('holding',this)">Holding Loss</button>
+      <button class="ftab" onclick="fLoss('urgent',this)">⚠️ Urgent</button>
+    </div>
+    <div class="sec-hdr">
+      <div class="sec-title">Loss Stocks</div>
+      <input class="sec-search" placeholder="🔍 Search..." oninput="searchGrid('lossGrid',this.value)">
+    </div>
+    <div class="sgrid" id="lossGrid"></div>
+  </div>
+
+  <!-- ════════ BUY HISTORY ════════ -->
+  <div class="page" id="page-bought">
+    <div class="sec-hdr" style="margin-bottom:14px">
+      <div class="sec-title">All Buy Trades</div>
+      <input class="sec-search" placeholder="🔍 Search symbol..." oninput="filterTable('buyTbody',this.value)">
+      <div class="sec-count" id="buyCount"></div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th onclick="sortTable('buyTbody',0)">Date <span class="sort-arrow">↕</span></th>
+          <th onclick="sortTable('buyTbody',1)">Symbol <span class="sort-arrow">↕</span></th>
+          <th>Name</th>
+          <th onclick="sortTable('buyTbody',3,'num')">Qty <span class="sort-arrow">↕</span></th>
+          <th onclick="sortTable('buyTbody',4,'num')">Price <span class="sort-arrow">↕</span></th>
+          <th onclick="sortTable('buyTbody',5,'num')">Total <span class="sort-arrow">↕</span></th>
+        </tr></thead>
+        <tbody id="buyTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════ CASH FLOW ════════ -->
+  <div class="page" id="page-cashflow">
+    <div class="hero-strip" id="cfStats" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px"></div>
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="chart-title">Monthly Cash Flow</div>
+      <div class="chart-sub">Money in vs money out each month</div>
+      <canvas id="cfChart" height="200"></canvas>
+    </div>
+    <div class="sec-hdr"><div class="sec-title">All Transactions</div><div class="sec-count" id="cfCount"></div></div>
+    <div class="tbl-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Symbol</th><th>Name</th><th>Qty</th><th>Price</th><th>Total</th><th>P&L</th></tr></thead>
+        <tbody id="cfTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════ WATCHLIST ════════ -->
+  <div class="page" id="page-watchlist">
+    <div class="watchlist-form">
+      <input class="wl-input" id="wlSym" placeholder="Stock symbol (e.g. RELIANCE)" oninput="this.value=this.value.toUpperCase()">
+      <input class="wl-input" id="wlNote" placeholder="Note (optional)" style="flex:2">
+      <input class="wl-input ltp-in" id="wlLTP" type="number" placeholder="₹ LTP" style="flex:.8;background:rgba(240,180,41,.06);border-color:rgba(240,180,41,.2);color:var(--gold)">
+      <button class="wl-btn" onclick="addWatchlist()">+ Add</button>
+    </div>
+    <div id="watchlistItems"></div>
+  </div>
+
+  <!-- ════════ REGRET CALCULATOR ════════ -->
+  <div class="page" id="page-regret">
+    <div class="regret-card">
+      <div class="regret-header">💭 "What If" Regret Calculator — If I had held instead of selling at loss...</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.7">
+        This shows stocks you sold at a loss. Enter the current market price to see what your P&L would have been if you had held them instead of selling.
+      </p>
+      <div id="regretList"></div>
+    </div>
+  </div>
+
+  <!-- ════════ NOTES ════════ -->
+  <div class="page" id="page-notes">
+    <div class="note-form">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input class="inp" id="noteStock" placeholder="Stock symbol (optional)" style="flex:1;max-width:160px;text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
+        <input class="inp" id="noteTitle" placeholder="Note title..." style="flex:2">
+        <button class="wl-btn" onclick="addNote()">Save Note</button>
+      </div>
+      <textarea class="note-textarea" id="noteText" placeholder="Write your trade notes, analysis, reminders..."></textarea>
+    </div>
+    <div id="notesList"></div>
+  </div>
+
+  <!-- ════════ GOALS ════════ -->
+  <div class="page" id="page-goals">
+    <div class="watchlist-form">
+      <input class="wl-input" id="goalName" placeholder="Goal name (e.g. ₹1L profit target)">
+      <input class="wl-input ltp-in" id="goalTarget" type="number" placeholder="₹ Target amount" style="flex:.8;background:rgba(240,180,41,.06);border-color:rgba(240,180,41,.2);color:var(--gold)">
+      <input class="wl-input" id="goalDeadline" type="date">
+      <button class="wl-btn" onclick="addGoal()">+ Add Goal</button>
+    </div>
+    <div id="goalsList"></div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ════════ JOURNEY MODAL ════════ -->
+<div class="moverlay" id="journeyOverlay" onclick="if(event.target===this)closeJourney()">
+  <div class="modal">
+    <button class="modal-close" onclick="closeJourney()">✕</button>
+    <div class="modal-hdr">
+      <div class="modal-sym" id="jSym"></div>
+      <div class="modal-name" id="jName"></div>
+    </div>
+    <div class="modal-stats" id="jStats"></div>
+    <div class="modal-body" id="jBody"></div>
+  </div>
+</div>
+
+<!-- ════════ IMPORT MODAL ════════ -->
+<div class="moverlay" id="importOverlay" onclick="if(event.target===this)closeImport()">
+  <div class="imp-modal">
+    <button class="modal-close" onclick="closeImport()" style="position:absolute;top:14px;right:16px">✕</button>
+    <div class="imp-hdr">
+      <div style="font-size:16px;font-weight:700">⬆ Import Portfolio Data</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px">Upload Groww, Zerodha, Upstox statement</div>
+    </div>
+    <div class="imp-body">
+      <div class="drop-zone" id="impDrop">
+        <input type="file" accept=".xlsx,.xls,.csv,.txt,.tsv,.json" onchange="handleImport(event)" id="impFileInput">
+        <div style="font-size:32px;margin-bottom:10px">📂</div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:5px">Drop your statement file here</div>
+        <div style="font-size:11px;color:var(--muted)">Any broker format supported</div>
+        <div class="fmt-tags">
+          <span class="fmt-tag">.xlsx</span><span class="fmt-tag">.xls</span><span class="fmt-tag">.csv</span>
+          <span class="fmt-tag">.txt</span><span class="fmt-tag">.json</span>
+        </div>
+      </div>
+      <div id="impInfo" style="display:none;margin-top:10px"></div>
+      <div class="imp-bar-wrap" id="impBarWrap"><div class="imp-bar" id="impBar"></div></div>
+      <div id="impStatus" style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;display:none"></div>
+      <button class="btn-prim" id="impBtn" style="margin-top:14px" onclick="processImport()" disabled>Import Trades</button>
+      <button class="btn-ghost" onclick="closeImport()">Cancel</button>
+      <div style="margin-top:14px;background:rgba(0,208,156,.04);border:1px solid rgba(0,208,156,.12);border-radius:9px;padding:10px 14px;font-size:11px;color:var(--muted);line-height:1.7">
+        📌 <strong style="color:var(--text2)">Groww:</strong> Reports → Transactions → Stocks Order History → Download Excel<br>
+        📌 <strong style="color:var(--text2)">Zerodha:</strong> Console → Reports → Tradebook → Download<br>
+        📌 <strong style="color:var(--text2)">Upstox:</strong> Reports → Trade History → Export
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const A = {"MAXIMUS":{"name":"Maximus International Limited","symbol":"MAXIMUS","total_bought_qty":100.0,"total_sold_qty":100.0,"held_qty":0.0,"total_invested":2675.0,"total_received":1877.5,"avg_cost":26.75,"realized_pnl":-797.5,"current_invested":0,"journey":[{"date":"1971-07-22","symbol":"MAXIMUS","name":"Maximus International Limited","type":"buy","qty":50.0,"price":26.75,"total":1337.5,"broker":"groww","avg_after":26.75,"running_qty":50.0},{"date":"2022-11-30","symbol":"MAXIMUS","name":"Maximus International Limited","type":"buy","qty":50.0,"price":26.75,"total":1337.5,"broker":"groww","avg_after":26.75,"running_qty":100.0},{"date":"2023-01-17","symbol":"MAXIMUS","name":"Maximus International Limited","type":"sell","qty":50.0,"price":18.2,"total":910.0,"broker":"groww","avg_cost":26.75,"pnl":-427.5,"running_qty":50.0},{"date":"2023-01-24","symbol":"MAXIMUS","name":"Maximus International Limited","type":"sell","qty":50.0,"price":19.35,"total":967.5,"broker":"groww","avg_cost":26.75,"pnl":-370.0,"running_qty":0.0}]},"ADINATH":{"name":"ADINATH TEXTILES LTD.","symbol":"ADINATH","total_bought_qty":25.0,"total_sold_qty":25.0,"held_qty":0.0,"total_invested":1592.5,"total_received":1125.0,"avg_cost":63.7,"realized_pnl":-467.5,"current_invested":0,"journey":[{"date":"2021-12-17","symbol":"ADINATH","name":"ADINATH TEXTILES LTD.","type":"buy","qty":24.0,"price":63.7,"total":1528.8,"broker":"groww","avg_after":63.7,"running_qty":24.0},{"date":"2021-12-17","symbol":"ADINATH","name":"ADINATH TEXTILES LTD.","type":"buy","qty":1.0,"price":63.7,"total":63.7,"broker":"groww","avg_after":63.7,"running_qty":25.0},{"date":"2022-05-04","symbol":"ADINATH","name":"ADINATH TEXTILES LTD.","type":"sell","qty":25.0,"price":45.0,"total":1125.0,"broker":"groww","avg_cost":63.7,"pnl":-467.5,"running_qty":0.0}]},"PATANJALI":{"name":"PATANJALI FOODS LIMITED","symbol":"PATANJALI","total_bought_qty":1.0,"total_sold_qty":1.0,"held_qty":0.0,"total_invested":887.3,"total_received":861.25,"avg_cost":887.3,"realized_pnl":-26.05,"current_invested":0,"journey":[{"date":"2021-12-17","symbol":"PATANJALI","name":"PATANJALI FOODS LIMITED","type":"buy","qty":1.0,"price":887.3,"total":887.3,"broker":"groww","avg_after":887.3,"running_qty":1.0},{"date":"2021-12-27","symbol":"PATANJALI","name":"PATANJALI FOODS LIMITED","type":"sell","qty":1.0,"price":861.25,"total":861.25,"broker":"groww","avg_cost":887.3,"pnl":-26.05,"running_qty":0.0}]},"TMPV":{"name":"TATA MOTORS PASS VEH LTD","symbol":"TMPV","total_bought_qty":24.0,"total_sold_qty":9.0,"held_qty":15.0,"total_invested":10050.1,"total_received":9198.8,"avg_cost":418.75,"realized_pnl":5430.01,"current_invested":6281.31,"journey":[{"date":"2021-12-17","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"buy","qty":3.0,"price":470.75,"total":1412.25,"broker":"groww","avg_after":470.75,"running_qty":3.0},{"date":"2022-02-25","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"buy","qty":2.0,"price":456.0,"total":912.0,"broker":"groww","avg_after":464.85,"running_qty":5.0},{"date":"2022-03-07","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"buy","qty":10.0,"price":398.8,"total":3988.0,"broker":"groww","avg_after":420.82,"running_qty":15.0},{"date":"2022-05-06","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"buy","qty":2.0,"price":413.0,"total":826.0,"broker":"groww","avg_after":419.9,"running_qty":17.0},{"date":"2022-05-06","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"buy","qty":3.0,"price":410.35,"total":1231.05,"broker":"groww","avg_after":418.46,"running_qty":20.0},{"date":"2022-12-14","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"buy","qty":4.0,"price":420.2,"total":1680.8,"broker":"groww","avg_after":418.75,"running_qty":24.0},{"date":"2024-06-10","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"sell","qty":5.0,"price":973.8,"total":4869.0,"broker":"groww","avg_cost":418.75,"pnl":2775.23,"running_qty":19.0},{"date":"2024-08-22","symbol":"TMPV","name":"TATA MOTORS PASS VEH LTD","type":"sell","qty":4.0,"price":1082.45,"total":4329.8,"broker":"groww","avg_cost":418.75,"pnl":2654.78,"running_qty":15.0}]},"MAPMYINDIA":{"name":"C.E. INFO SYSTEMS LIMITED","symbol":"MAPMYINDIA","total_bought_qty":8.0,"total_sold_qty":8.0,"held_qty":0.0,"total_invested":12204.3,"total_received":12224.05,"avg_cost":1525.54,"realized_pnl":19.78,"current_invested":0,"journey":[{"date":"2021-12-21","symbol":"MAPMYINDIA","name":"C.E. INFO SYSTEMS LIMITED","type":"buy","qty":5.0,"price":1567.44,"total":7837.2,"broker":"groww","avg_after":1567.44,"running_qty":5.0},{"date":"2021-12-21","symbol":"MAPMYINDIA","name":"C.E. INFO SYSTEMS LIMITED","type":"buy","qty":2.0,"price":1468.8,"total":2937.6,"broker":"groww","avg_after":1539.26,"running_qty":7.0},{"date":"2021-12-21","symbol":"MAPMYINDIA","name":"C.E. INFO SYSTEMS LIMITED","type":"buy","qty":1.0,"price":1429.5,"total":1429.5,"broker":"groww","avg_after":1525.54,"running_qty":8.0},{"date":"2022-03-31","symbol":"MAPMYINDIA","name":"C.E. INFO SYSTEMS LIMITED","type":"sell","qty":8.0,"price":1528.01,"total":12224.05,"broker":"groww","avg_cost":1525.54,"pnl":19.78,"running_qty":0.0}]},"MEDPLUS":{"name":"MEDPLUS HEALTH SERV LTD","symbol":"MEDPLUS","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":16289.8,"total_received":19383.0,"avg_cost":814.49,"realized_pnl":3093.2,"current_invested":0,"journey":[{"date":"2021-12-21","symbol":"MEDPLUS","name":"MEDPLUS HEALTH SERV LTD","type":"buy","qty":18.0,"price":796.0,"total":14328.0,"broker":"groww","avg_after":796.0,"running_qty":18.0},{"date":"2022-04-07","symbol":"MEDPLUS","name":"MEDPLUS HEALTH SERV LTD","type":"sell","qty":18.0,"price":999.0,"total":17982.0,"broker":"groww","avg_cost":796.0,"pnl":3654.0,"running_qty":0.0},{"date":"2022-04-18","symbol":"MEDPLUS","name":"MEDPLUS HEALTH SERV LTD","type":"buy","qty":2.0,"price":980.9,"total":1961.8,"broker":"groww","avg_after":980.9,"running_qty":2.0},{"date":"2024-06-11","symbol":"MEDPLUS","name":"MEDPLUS HEALTH SERV LTD","type":"sell","qty":2.0,"price":700.5,"total":1401.0,"broker":"groww","avg_cost":980.9,"pnl":-560.8,"running_qty":0.0}]},"DATAPATTNS":{"name":"DATA PATTERNS INDIA LTD","symbol":"DATAPATTNS","total_bought_qty":4.0,"total_sold_qty":2.0,"held_qty":2.0,"total_invested":3102.25,"total_received":5288.1,"avg_cost":775.56,"realized_pnl":3736.98,"current_invested":1551.12,"journey":[{"date":"2021-12-24","symbol":"DATAPATTNS","name":"DATA PATTERNS INDIA LTD","type":"buy","qty":3.0,"price":778.75,"total":2336.25,"broker":"groww","avg_after":778.75,"running_qty":3.0},{"date":"2022-01-04","symbol":"DATAPATTNS","name":"DATA PATTERNS INDIA LTD","type":"buy","qty":1.0,"price":766.0,"total":766.0,"broker":"groww","avg_after":775.56,"running_qty":4.0},{"date":"2024-06-10","symbol":"DATAPATTNS","name":"DATA PATTERNS INDIA LTD","type":"sell","qty":2.0,"price":2644.05,"total":5288.1,"broker":"groww","avg_cost":775.56,"pnl":3736.98,"running_qty":2.0}]},"HPAL":{"name":"HP ADHESIVES LIMITED","symbol":"HPAL","total_bought_qty":10.0,"total_sold_qty":50.0,"held_qty":-40.0,"total_invested":3580.0,"total_received":4935.0,"avg_cost":358.0,"realized_pnl":-12965.0,"current_invested":0,"journey":[{"date":"2021-12-30","symbol":"HPAL","name":"HP ADHESIVES LIMITED","type":"buy","qty":10.0,"price":358.0,"total":3580.0,"broker":"groww","avg_after":358.0,"running_qty":10.0},{"date":"2024-06-11","symbol":"HPAL","name":"HP ADHESIVES LIMITED","type":"sell","qty":50.0,"price":98.7,"total":4935.0,"broker":"groww","avg_cost":358.0,"pnl":-12965.0,"running_qty":-40.0}]},"SUPRIYA":{"name":"SUPRIYA LIFESCIENCE LTD","symbol":"SUPRIYA","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":2414.1,"total_received":1451.4,"avg_cost":482.82,"realized_pnl":-962.7,"current_invested":0,"journey":[{"date":"2021-12-30","symbol":"SUPRIYA","name":"SUPRIYA LIFESCIENCE LTD","type":"buy","qty":4.0,"price":486.95,"total":1947.8,"broker":"groww","avg_after":486.95,"running_qty":4.0},{"date":"2022-01-31","symbol":"SUPRIYA","name":"SUPRIYA LIFESCIENCE LTD","type":"buy","qty":1.0,"price":466.3,"total":466.3,"broker":"groww","avg_after":482.82,"running_qty":5.0},{"date":"2023-12-15","symbol":"SUPRIYA","name":"SUPRIYA LIFESCIENCE LTD","type":"sell","qty":3.0,"price":279.1,"total":837.3,"broker":"groww","avg_cost":482.82,"pnl":-611.16,"running_qty":2.0},{"date":"2024-01-31","symbol":"SUPRIYA","name":"SUPRIYA LIFESCIENCE LTD","type":"sell","qty":2.0,"price":307.05,"total":614.1,"broker":"groww","avg_cost":482.82,"pnl":-351.54,"running_qty":0.0}]},"CMSINFO":{"name":"CMS INFO SYSTEMS LIMITED","symbol":"CMSINFO","total_bought_qty":18.0,"total_sold_qty":16.0,"held_qty":2.0,"total_invested":4996.05,"total_received":7739.2,"avg_cost":277.56,"realized_pnl":3772.65,"current_invested":1029.5,"journey":[{"date":"2022-01-03","symbol":"CMSINFO","name":"CMS INFO SYSTEMS LIMITED","type":"buy","qty":5.0,"price":248.2,"total":1241.0,"broker":"groww","avg_after":248.2,"running_qty":5.0},{"date":"2022-01-03","symbol":"CMSINFO","name":"CMS INFO SYSTEMS LIMITED","type":"buy","qty":10.0,"price":248.15,"total":2481.5,"broker":"groww","avg_after":248.17,"running_qty":15.0},{"date":"2022-01-03","symbol":"CMSINFO","name":"CMS INFO SYSTEMS LIMITED","type":"buy","qty":1.0,"price":244.05,"total":244.05,"broker":"groww","avg_after":247.91,"running_qty":16.0},{"date":"2024-06-11","symbol":"CMSINFO","name":"CMS INFO SYSTEMS LIMITED","type":"sell","qty":16.0,"price":483.7,"total":7739.2,"broker":"groww","avg_cost":247.91,"pnl":3772.65,"running_qty":0.0},{"date":"2024-10-28","symbol":"CMSINFO","name":"CMS INFO SYSTEMS LIMITED","type":"buy","qty":2.0,"price":514.75,"total":1029.5,"broker":"groww","avg_after":514.75,"running_qty":2.0}]},"OROSMITHS":{"name":"OROSIL SMITHS INDIA LTD.","symbol":"OROSMITHS","total_bought_qty":46.0,"total_sold_qty":46.0,"held_qty":0.0,"total_invested":366.96,"total_received":353.28,"avg_cost":7.98,"realized_pnl":-13.68,"current_invested":0,"journey":[{"date":"2022-01-03","symbol":"OROSMITHS","name":"OROSIL SMITHS INDIA LTD.","type":"buy","qty":20.0,"price":5.0,"total":100.0,"broker":"groww","avg_after":5.0,"running_qty":20.0},{"date":"2022-01-21","symbol":"OROSMITHS","name":"OROSIL SMITHS INDIA LTD.","type":"buy","qty":10.0,"price":10.39,"total":103.9,"broker":"groww","avg_after":6.8,"running_qty":30.0},{"date":"2022-01-21","symbol":"OROSMITHS","name":"OROSIL SMITHS INDIA LTD.","type":"buy","qty":10.0,"price":10.39,"total":103.9,"broker":"groww","avg_after":7.7,"running_qty":40.0},{"date":"2022-01-24","symbol":"OROSMITHS","name":"OROSIL SMITHS INDIA LTD.","type":"buy","qty":6.0,"price":9.86,"total":59.16,"broker":"groww","avg_after":7.98,"running_qty":46.0},{"date":"2022-02-08","symbol":"OROSMITHS","name":"OROSIL SMITHS INDIA LTD.","type":"sell","qty":46.0,"price":7.68,"total":353.28,"broker":"groww","avg_cost":7.98,"pnl":-13.68,"running_qty":0.0}]},"SITINET":{"name":"SITI NETWORKS LIMITED","symbol":"SITINET","total_bought_qty":24.0,"total_sold_qty":24.0,"held_qty":0.0,"total_invested":109.65,"total_received":92.4,"avg_cost":4.57,"realized_pnl":-17.25,"current_invested":0,"journey":[{"date":"2022-01-07","symbol":"SITINET","name":"SITI NETWORKS LIMITED","type":"buy","qty":9.0,"price":4.85,"total":43.65,"broker":"groww","avg_after":4.85,"running_qty":9.0},{"date":"2022-01-20","symbol":"SITINET","name":"SITI NETWORKS LIMITED","type":"buy","qty":10.0,"price":4.45,"total":44.5,"broker":"groww","avg_after":4.64,"running_qty":19.0},{"date":"2022-01-21","symbol":"SITINET","name":"SITI NETWORKS LIMITED","type":"buy","qty":5.0,"price":4.3,"total":21.5,"broker":"groww","avg_after":4.57,"running_qty":24.0},{"date":"2022-02-02","symbol":"SITINET","name":"SITI NETWORKS LIMITED","type":"sell","qty":24.0,"price":3.85,"total":92.4,"broker":"groww","avg_cost":4.57,"pnl":-17.25,"running_qty":0.0}]},"GTLINFRA":{"name":"GTL INFRA.LTD","symbol":"GTLINFRA","total_bought_qty":42.0,"total_sold_qty":42.0,"held_qty":0.0,"total_invested":100.6,"total_received":96.6,"avg_cost":2.4,"realized_pnl":-4.0,"current_invested":0,"journey":[{"date":"2022-01-07","symbol":"GTLINFRA","name":"GTL INFRA.LTD","type":"buy","qty":41.0,"price":2.4,"total":98.4,"broker":"groww","avg_after":2.4,"running_qty":41.0},{"date":"2022-01-10","symbol":"GTLINFRA","name":"GTL INFRA.LTD","type":"buy","qty":1.0,"price":2.2,"total":2.2,"broker":"groww","avg_after":2.4,"running_qty":42.0},{"date":"2022-02-02","symbol":"GTLINFRA","name":"GTL INFRA.LTD","type":"sell","qty":42.0,"price":2.3,"total":96.6,"broker":"groww","avg_cost":2.4,"pnl":-4.0,"running_qty":0.0}]},"AERPACE":{"name":"Aerpace Industries Limited","symbol":"AERPACE","total_bought_qty":10.0,"total_sold_qty":10.0,"held_qty":0.0,"total_invested":100.0,"total_received":46.0,"avg_cost":10.0,"realized_pnl":-54.0,"current_invested":0,"journey":[{"date":"2022-01-10","symbol":"AERPACE","name":"Aerpace Industries Limited","type":"buy","qty":9.0,"price":10.0,"total":90.0,"broker":"groww","avg_after":10.0,"running_qty":9.0},{"date":"2022-01-10","symbol":"AERPACE","name":"Aerpace Industries Limited","type":"buy","qty":1.0,"price":10.0,"total":10.0,"broker":"groww","avg_after":10.0,"running_qty":10.0},{"date":"2022-02-02","symbol":"AERPACE","name":"Aerpace Industries Limited","type":"sell","qty":10.0,"price":4.6,"total":46.0,"broker":"groww","avg_cost":10.0,"pnl":-54.0,"running_qty":0.0}]},"IRCTC":{"name":"INDIAN RAIL TOUR CORP LTD","symbol":"IRCTC","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":7679.7,"total_received":0,"avg_cost":767.97,"realized_pnl":0,"current_invested":7679.7,"journey":[{"date":"2022-01-11","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":2.0,"price":877.8,"total":1755.6,"broker":"groww","avg_after":877.8,"running_qty":2.0},{"date":"2022-01-19","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":1.0,"price":875.75,"total":875.75,"broker":"groww","avg_after":877.12,"running_qty":3.0},{"date":"2022-01-20","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":1.0,"price":872.75,"total":872.75,"broker":"groww","avg_after":876.02,"running_qty":4.0},{"date":"2022-02-01","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":1.0,"price":876.0,"total":876.0,"broker":"groww","avg_after":876.02,"running_qty":5.0},{"date":"2022-03-07","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":1.0,"price":719.6,"total":719.6,"broker":"groww","avg_after":849.95,"running_qty":6.0},{"date":"2022-06-06","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":2.0,"price":653.8,"total":1307.6,"broker":"groww","avg_after":800.91,"running_qty":8.0},{"date":"2022-12-22","symbol":"IRCTC","name":"INDIAN RAIL TOUR CORP LTD","type":"buy","qty":2.0,"price":636.2,"total":1272.4,"broker":"groww","avg_after":767.97,"running_qty":10.0}]},"POKARNA":{"name":"POKARNA LIMITED","symbol":"POKARNA","total_bought_qty":6.0,"total_sold_qty":6.0,"held_qty":0.0,"total_invested":4329.45,"total_received":4023.3,"avg_cost":721.58,"realized_pnl":-306.15,"current_invested":0,"journey":[{"date":"2022-01-18","symbol":"POKARNA","name":"POKARNA LIMITED","type":"buy","qty":3.0,"price":724.85,"total":2174.55,"broker":"groww","avg_after":724.85,"running_qty":3.0},{"date":"2022-01-18","symbol":"POKARNA","name":"POKARNA LIMITED","type":"buy","qty":3.0,"price":718.3,"total":2154.9,"broker":"groww","avg_after":721.58,"running_qty":6.0},{"date":"2024-06-10","symbol":"POKARNA","name":"POKARNA LIMITED","type":"sell","qty":6.0,"price":670.55,"total":4023.3,"broker":"groww","avg_cost":721.58,"pnl":-306.15,"running_qty":0.0}]},"SYNCOMF":{"name":"SYNCOM FORMU (I) LTD","symbol":"SYNCOMF","total_bought_qty":500.0,"total_sold_qty":500.0,"held_qty":0.0,"total_invested":6718.2,"total_received":6792.0,"avg_cost":13.44,"realized_pnl":73.8,"current_invested":0,"journey":[{"date":"2022-01-18","symbol":"SYNCOMF","name":"SYNCOM FORMU (I) LTD","type":"buy","qty":20.0,"price":19.05,"total":381.0,"broker":"groww","avg_after":19.05,"running_qty":20.0},{"date":"2022-02-02","symbol":"SYNCOMF","name":"SYNCOM FORMU (I) LTD","type":"sell","qty":20.0,"price":16.35,"total":327.0,"broker":"groww","avg_cost":19.05,"pnl":-54.0,"running_qty":0.0},{"date":"2024-04-12","symbol":"SYNCOMF","name":"SYNCOM FORMU (I) LTD","type":"buy","qty":300.0,"price":13.0,"total":3900.0,"broker":"groww","avg_after":13.0,"running_qty":300.0},{"date":"2024-04-25","symbol":"SYNCOMF","name":"SYNCOM FORMU (I) LTD","type":"sell","qty":300.0,"price":13.75,"total":4125.0,"broker":"groww","avg_cost":13.0,"pnl":225.0,"running_qty":0.0},{"date":"2024-05-06","symbol":"SYNCOMF","name":"SYNCOM FORMU (I) LTD","type":"buy","qty":180.0,"price":13.54,"total":2437.2,"broker":"groww","avg_after":13.54,"running_qty":180.0},{"date":"2024-05-09","symbol":"SYNCOMF","name":"SYNCOM FORMU (I) LTD","type":"sell","qty":180.0,"price":13.0,"total":2340.0,"broker":"groww","avg_cost":13.54,"pnl":-97.2,"running_qty":0.0}]},"ETERNAL":{"name":"ETERNAL LIMITED","symbol":"ETERNAL","total_bought_qty":21.0,"total_sold_qty":2.0,"held_qty":19.0,"total_invested":2283.25,"total_received":609.1,"avg_cost":108.73,"realized_pnl":391.65,"current_invested":2065.8,"journey":[{"date":"2022-01-19","symbol":"ETERNAL","name":"ETERNAL LIMITED","type":"buy","qty":5.0,"price":129.3,"total":646.5,"broker":"groww","avg_after":129.3,"running_qty":5.0},{"date":"2022-01-20","symbol":"ETERNAL","name":"ETERNAL LIMITED","type":"buy","qty":5.0,"price":130.4,"total":652.0,"broker":"groww","avg_after":129.85,"running_qty":10.0},{"date":"2022-01-28","symbol":"ETERNAL","name":"ETERNAL LIMITED","type":"buy","qty":10.0,"price":90.65,"total":906.5,"broker":"groww","avg_after":110.25,"running_qty":20.0},{"date":"2022-03-08","symbol":"ETERNAL","name":"ETERNAL LIMITED","type":"buy","qty":1.0,"price":78.25,"total":78.25,"broker":"groww","avg_after":108.73,"running_qty":21.0},{"date":"2025-08-01","symbol":"ETERNAL","name":"ETERNAL LIMITED","type":"sell","qty":2.0,"price":304.55,"total":609.1,"broker":"groww","avg_cost":108.73,"pnl":391.65,"running_qty":19.0}]},"WIPRO":{"name":"WIPRO LTD","symbol":"WIPRO","total_bought_qty":15.0,"total_sold_qty":0,"held_qty":15.0,"total_invested":8529.25,"total_received":0,"avg_cost":568.62,"realized_pnl":0,"current_invested":8529.25,"journey":[{"date":"2022-01-21","symbol":"WIPRO","name":"WIPRO LTD","type":"buy","qty":5.0,"price":607.28,"total":3036.4,"broker":"groww","avg_after":607.28,"running_qty":5.0},{"date":"2022-01-27","symbol":"WIPRO","name":"WIPRO LTD","type":"buy","qty":3.0,"price":550.6,"total":1651.8,"broker":"groww","avg_after":586.02,"running_qty":8.0},{"date":"2022-01-28","symbol":"WIPRO","name":"WIPRO LTD","type":"buy","qty":4.0,"price":555.3,"total":2221.2,"broker":"groww","avg_after":575.78,"running_qty":12.0},{"date":"2022-04-18","symbol":"WIPRO","name":"WIPRO LTD","type":"buy","qty":2.0,"price":542.95,"total":1085.9,"broker":"groww","avg_after":571.09,"running_qty":14.0},{"date":"2022-04-26","symbol":"WIPRO","name":"WIPRO LTD","type":"buy","qty":1.0,"price":533.95,"total":533.95,"broker":"groww","avg_after":568.62,"running_qty":15.0}]},"COFFEEDAY":{"name":"COFFEE DAY ENTERPRISE LTD","symbol":"COFFEEDAY","total_bought_qty":13.0,"total_sold_qty":13.0,"held_qty":0.0,"total_invested":968.5,"total_received":729.3,"avg_cost":74.5,"realized_pnl":-239.2,"current_invested":0,"journey":[{"date":"2022-01-21","symbol":"COFFEEDAY","name":"COFFEE DAY ENTERPRISE LTD","type":"buy","qty":13.0,"price":74.5,"total":968.5,"broker":"groww","avg_after":74.5,"running_qty":13.0},{"date":"2022-02-25","symbol":"COFFEEDAY","name":"COFFEE DAY ENTERPRISE LTD","type":"sell","qty":13.0,"price":56.1,"total":729.3,"broker":"groww","avg_cost":74.5,"pnl":-239.2,"running_qty":0.0}]},"NYKAA":{"name":"FSN E COMMERCE VENTURES","symbol":"NYKAA","total_bought_qty":3.0,"total_sold_qty":18.0,"held_qty":-15.0,"total_invested":4303.65,"total_received":3038.22,"avg_cost":1434.55,"realized_pnl":-22783.68,"current_invested":0,"journey":[{"date":"2022-01-25","symbol":"NYKAA","name":"FSN E COMMERCE VENTURES","type":"buy","qty":1.0,"price":1651.3,"total":1651.3,"broker":"groww","avg_after":1651.3,"running_qty":1.0},{"date":"2022-02-25","symbol":"NYKAA","name":"FSN E COMMERCE VENTURES","type":"buy","qty":1.0,"price":1292.5,"total":1292.5,"broker":"groww","avg_after":1471.9,"running_qty":2.0},{"date":"2022-03-08","symbol":"NYKAA","name":"FSN E COMMERCE VENTURES","type":"buy","qty":1.0,"price":1359.85,"total":1359.85,"broker":"groww","avg_after":1434.55,"running_qty":3.0},{"date":"2024-06-10","symbol":"NYKAA","name":"FSN E COMMERCE VENTURES","type":"sell","qty":18.0,"price":168.79,"total":3038.22,"broker":"groww","avg_cost":1434.55,"pnl":-22783.68,"running_qty":-15.0}]},"INVENTURE":{"name":"INVENTURE GRO & SEC LTD","symbol":"INVENTURE","total_bought_qty":151.0,"total_sold_qty":151.0,"held_qty":0.0,"total_invested":662.85,"total_received":305.02,"avg_cost":4.39,"realized_pnl":-357.83,"current_invested":0,"journey":[{"date":"2022-02-07","symbol":"INVENTURE","name":"INVENTURE GRO & SEC LTD","type":"buy","qty":150.0,"price":4.4,"total":660.0,"broker":"groww","avg_after":4.4,"running_qty":150.0},{"date":"2022-07-25","symbol":"INVENTURE","name":"INVENTURE GRO & SEC LTD","type":"buy","qty":1.0,"price":2.85,"total":2.85,"broker":"groww","avg_after":4.39,"running_qty":151.0},{"date":"2023-07-05","symbol":"INVENTURE","name":"INVENTURE GRO & SEC LTD","type":"sell","qty":151.0,"price":2.02,"total":305.02,"broker":"groww","avg_cost":4.39,"pnl":-357.83,"running_qty":0.0}]},"AWL":{"name":"AWL AGRI BUSINESS LIMITED","symbol":"AWL","total_bought_qty":11.0,"total_sold_qty":0,"held_qty":11.0,"total_invested":2823.5,"total_received":0,"avg_cost":256.68,"realized_pnl":0,"current_invested":2823.5,"journey":[{"date":"2022-02-08","symbol":"AWL","name":"AWL AGRI BUSINESS LIMITED","type":"buy","qty":10.0,"price":245.85,"total":2458.5,"broker":"groww","avg_after":245.85,"running_qty":10.0},{"date":"2022-02-10","symbol":"AWL","name":"AWL AGRI BUSINESS LIMITED","type":"buy","qty":1.0,"price":365.0,"total":365.0,"broker":"groww","avg_after":256.68,"running_qty":11.0}]},"TATAPOWER":{"name":"TATA POWER CO LTD","symbol":"TATAPOWER","total_bought_qty":34.0,"total_sold_qty":9.0,"held_qty":25.0,"total_invested":7397.45,"total_received":4061.7,"avg_cost":217.57,"realized_pnl":2103.55,"current_invested":5439.3,"journey":[{"date":"2022-02-09","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":2.0,"price":234.65,"total":469.3,"broker":"groww","avg_after":234.65,"running_qty":2.0},{"date":"2022-02-10","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":3.0,"price":236.9,"total":710.7,"broker":"groww","avg_after":236.0,"running_qty":5.0},{"date":"2022-02-25","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":5.0,"price":215.55,"total":1077.75,"broker":"groww","avg_after":225.78,"running_qty":10.0},{"date":"2022-04-18","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":1.0,"price":261.95,"total":261.95,"broker":"groww","avg_after":229.06,"running_qty":11.0},{"date":"2022-12-14","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":4.0,"price":220.65,"total":882.6,"broker":"groww","avg_after":226.82,"running_qty":15.0},{"date":"2022-12-19","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":5.0,"price":216.95,"total":1084.75,"broker":"groww","avg_after":224.35,"running_qty":20.0},{"date":"2022-12-22","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":10.0,"price":208.3,"total":2083.0,"broker":"groww","avg_after":219.0,"running_qty":30.0},{"date":"2023-01-24","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"buy","qty":4.0,"price":206.85,"total":827.4,"broker":"groww","avg_after":217.57,"running_qty":34.0},{"date":"2024-06-10","symbol":"TATAPOWER","name":"TATA POWER CO LTD","type":"sell","qty":9.0,"price":451.3,"total":4061.7,"broker":"groww","avg_cost":217.57,"pnl":2103.55,"running_qty":25.0}]},"MANYAVAR":{"name":"VEDANT FASHIONS LIMITED","symbol":"MANYAVAR","total_bought_qty":4.0,"total_sold_qty":0,"held_qty":4.0,"total_invested":3784.5,"total_received":0,"avg_cost":946.12,"realized_pnl":0,"current_invested":3784.5,"journey":[{"date":"2022-02-16","symbol":"MANYAVAR","name":"VEDANT FASHIONS LIMITED","type":"buy","qty":2.0,"price":953.6,"total":1907.2,"broker":"groww","avg_after":953.6,"running_qty":2.0},{"date":"2022-02-16","symbol":"MANYAVAR","name":"VEDANT FASHIONS LIMITED","type":"buy","qty":1.0,"price":949.4,"total":949.4,"broker":"groww","avg_after":952.2,"running_qty":3.0},{"date":"2022-02-16","symbol":"MANYAVAR","name":"VEDANT FASHIONS LIMITED","type":"buy","qty":1.0,"price":927.9,"total":927.9,"broker":"groww","avg_after":946.12,"running_qty":4.0}]},"DHANI":{"name":"DHANI SERVICES LIMITED","symbol":"DHANI","total_bought_qty":10.0,"total_sold_qty":10.0,"held_qty":0.0,"total_invested":714.0,"total_received":608.5,"avg_cost":71.4,"realized_pnl":-105.5,"current_invested":0,"journey":[{"date":"2022-02-25","symbol":"DHANI","name":"DHANI SERVICES LIMITED","type":"buy","qty":10.0,"price":71.4,"total":714.0,"broker":"groww","avg_after":71.4,"running_qty":10.0},{"date":"2022-04-25","symbol":"DHANI","name":"DHANI SERVICES LIMITED","type":"sell","qty":10.0,"price":60.85,"total":608.5,"broker":"groww","avg_cost":71.4,"pnl":-105.5,"running_qty":0.0}]},"IOC":{"name":"INDIAN OIL CORP LTD","symbol":"IOC","total_bought_qty":35.0,"total_sold_qty":0,"held_qty":35.0,"total_invested":3747.25,"total_received":0,"avg_cost":107.06,"realized_pnl":0,"current_invested":3747.25,"journey":[{"date":"2022-02-25","symbol":"IOC","name":"INDIAN OIL CORP LTD","type":"buy","qty":20.0,"price":113.2,"total":2264.0,"broker":"groww","avg_after":113.2,"running_qty":20.0},{"date":"2022-03-07","symbol":"IOC","name":"INDIAN OIL CORP LTD","type":"buy","qty":10.0,"price":112.5,"total":1125.0,"broker":"groww","avg_after":112.97,"running_qty":30.0},{"date":"2022-07-25","symbol":"IOC","name":"INDIAN OIL CORP LTD","type":"buy","qty":5.0,"price":71.65,"total":358.25,"broker":"groww","avg_after":107.06,"running_qty":35.0}]},"PARLEIND":{"name":"PARLE INDUSTRIES LIMITED","symbol":"PARLEIND","total_bought_qty":105.0,"total_sold_qty":105.0,"held_qty":0.0,"total_invested":879.83,"total_received":737.1,"avg_cost":8.38,"realized_pnl":-142.73,"current_invested":0,"journey":[{"date":"2022-02-25","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":10.0,"price":8.66,"total":86.6,"broker":"groww","avg_after":8.66,"running_qty":10.0},{"date":"2022-02-25","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":7.0,"price":8.6,"total":60.2,"broker":"groww","avg_after":8.64,"running_qty":17.0},{"date":"2022-04-18","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":20.0,"price":8.84,"total":176.8,"broker":"groww","avg_after":8.75,"running_qty":37.0},{"date":"2022-05-04","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":9.0,"price":8.69,"total":78.25,"broker":"groww","avg_after":8.74,"running_qty":46.0},{"date":"2022-05-06","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":10.0,"price":8.31,"total":83.1,"broker":"groww","avg_after":8.66,"running_qty":56.0},{"date":"2022-06-06","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":14.0,"price":8.05,"total":112.7,"broker":"groww","avg_after":8.54,"running_qty":70.0},{"date":"2022-07-25","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":17.0,"price":7.98,"total":135.66,"broker":"groww","avg_after":8.43,"running_qty":87.0},{"date":"2022-08-04","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":8.0,"price":7.99,"total":63.92,"broker":"groww","avg_after":8.39,"running_qty":95.0},{"date":"2022-09-16","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":5.0,"price":8.26,"total":41.3,"broker":"groww","avg_after":8.39,"running_qty":100.0},{"date":"2022-09-16","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"buy","qty":5.0,"price":8.26,"total":41.3,"broker":"groww","avg_after":8.38,"running_qty":105.0},{"date":"2023-07-05","symbol":"PARLEIND","name":"PARLE INDUSTRIES LIMITED","type":"sell","qty":105.0,"price":7.02,"total":737.1,"broker":"groww","avg_cost":8.38,"pnl":-142.73,"running_qty":0.0}]},"IEX":{"name":"INDIAN ENERGY EXC LTD","symbol":"IEX","total_bought_qty":22.0,"total_sold_qty":22.0,"held_qty":0.0,"total_invested":3632.55,"total_received":3144.24,"avg_cost":165.12,"realized_pnl":-488.31,"current_invested":0,"journey":[{"date":"2022-02-28","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"buy","qty":5.0,"price":200.95,"total":1004.75,"broker":"groww","avg_after":200.95,"running_qty":5.0},{"date":"2022-05-06","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"buy","qty":1.0,"price":200.4,"total":200.4,"broker":"groww","avg_after":200.86,"running_qty":6.0},{"date":"2022-05-06","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"buy","qty":1.0,"price":201.9,"total":201.9,"broker":"groww","avg_after":201.01,"running_qty":7.0},{"date":"2022-06-06","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"buy","qty":3.0,"price":175.5,"total":526.5,"broker":"groww","avg_after":193.36,"running_qty":10.0},{"date":"2024-01-23","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"buy","qty":10.0,"price":137.35,"total":1373.5,"broker":"groww","avg_after":165.35,"running_qty":20.0},{"date":"2024-05-27","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"buy","qty":2.0,"price":162.75,"total":325.5,"broker":"groww","avg_after":165.12,"running_qty":22.0},{"date":"2025-09-08","symbol":"IEX","name":"INDIAN ENERGY EXC LTD","type":"sell","qty":22.0,"price":142.92,"total":3144.24,"broker":"groww","avg_cost":165.12,"pnl":-488.31,"running_qty":0.0}]},"AMBUJACEM":{"name":"AMBUJA CEMENTS LTD","symbol":"AMBUJACEM","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":1413.5,"total_received":0,"avg_cost":282.7,"realized_pnl":0,"current_invested":1413.5,"journey":[{"date":"2022-03-07","symbol":"AMBUJACEM","name":"AMBUJA CEMENTS LTD","type":"buy","qty":5.0,"price":282.7,"total":1413.5,"broker":"groww","avg_after":282.7,"running_qty":5.0}]},"TATACONSUM":{"name":"TATA CONSUMER PRODUCT LTD","symbol":"TATACONSUM","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":3266.0,"total_received":0,"avg_cost":653.2,"realized_pnl":0,"current_invested":3266.0,"journey":[{"date":"2022-03-07","symbol":"TATACONSUM","name":"TATA CONSUMER PRODUCT LTD","type":"buy","qty":5.0,"price":653.2,"total":3266.0,"broker":"groww","avg_after":653.2,"running_qty":5.0}]},"GODREJCP":{"name":"GODREJ CONSUMER PRODUCTS","symbol":"GODREJCP","total_bought_qty":6.0,"total_sold_qty":0,"held_qty":6.0,"total_invested":4071.2,"total_received":0,"avg_cost":678.53,"realized_pnl":0,"current_invested":4071.2,"journey":[{"date":"2022-03-07","symbol":"GODREJCP","name":"GODREJ CONSUMER PRODUCTS","type":"buy","qty":3.0,"price":681.2,"total":2043.6,"broker":"groww","avg_after":681.2,"running_qty":3.0},{"date":"2022-03-07","symbol":"GODREJCP","name":"GODREJ CONSUMER PRODUCTS","type":"buy","qty":1.0,"price":679.25,"total":679.25,"broker":"groww","avg_after":680.71,"running_qty":4.0},{"date":"2022-03-07","symbol":"GODREJCP","name":"GODREJ CONSUMER PRODUCTS","type":"buy","qty":1.0,"price":679.8,"total":679.8,"broker":"groww","avg_after":680.53,"running_qty":5.0},{"date":"2022-03-07","symbol":"GODREJCP","name":"GODREJ CONSUMER PRODUCTS","type":"buy","qty":1.0,"price":668.55,"total":668.55,"broker":"groww","avg_after":678.53,"running_qty":6.0}]},"SBIN":{"name":"STATE BANK OF INDIA","symbol":"SBIN","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":2203.25,"total_received":0,"avg_cost":440.65,"realized_pnl":0,"current_invested":2203.25,"journey":[{"date":"2022-03-07","symbol":"SBIN","name":"STATE BANK OF INDIA","type":"buy","qty":5.0,"price":440.65,"total":2203.25,"broker":"groww","avg_after":440.65,"running_qty":5.0}]},"PAYTM":{"name":"ONE 97 COMMUNICATIONS LTD","symbol":"PAYTM","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":3759.25,"total_received":3011.5,"avg_cost":751.85,"realized_pnl":-747.75,"current_invested":0,"journey":[{"date":"2022-03-07","symbol":"PAYTM","name":"ONE 97 COMMUNICATIONS LTD","type":"buy","qty":5.0,"price":751.85,"total":3759.25,"broker":"groww","avg_after":751.85,"running_qty":5.0},{"date":"2022-03-17","symbol":"PAYTM","name":"ONE 97 COMMUNICATIONS LTD","type":"sell","qty":5.0,"price":602.3,"total":3011.5,"broker":"groww","avg_cost":751.85,"pnl":-747.75,"running_qty":0.0}]},"CARTRADE":{"name":"CARTRADE TECH LIMITED","symbol":"CARTRADE","total_bought_qty":2.0,"total_sold_qty":2.0,"held_qty":0.0,"total_invested":1005.5,"total_received":973.2,"avg_cost":502.75,"realized_pnl":-32.3,"current_invested":0,"journey":[{"date":"2022-03-08","symbol":"CARTRADE","name":"CARTRADE TECH LIMITED","type":"buy","qty":2.0,"price":502.75,"total":1005.5,"broker":"groww","avg_after":502.75,"running_qty":2.0},{"date":"2023-07-05","symbol":"CARTRADE","name":"CARTRADE TECH LIMITED","type":"sell","qty":2.0,"price":486.6,"total":973.2,"broker":"groww","avg_cost":502.75,"pnl":-32.3,"running_qty":0.0}]},"AGSTRA":{"name":"AGS TRANSACT TECH LTD","symbol":"AGSTRA","total_bought_qty":6.0,"total_sold_qty":6.0,"held_qty":0.0,"total_invested":633.0,"total_received":449.4,"avg_cost":105.5,"realized_pnl":-183.6,"current_invested":0,"journey":[{"date":"2022-03-21","symbol":"AGSTRA","name":"AGS TRANSACT TECH LTD","type":"buy","qty":5.0,"price":105.5,"total":527.5,"broker":"groww","avg_after":105.5,"running_qty":5.0},{"date":"2022-05-06","symbol":"AGSTRA","name":"AGS TRANSACT TECH LTD","type":"buy","qty":1.0,"price":105.5,"total":105.5,"broker":"groww","avg_after":105.5,"running_qty":6.0},{"date":"2022-11-29","symbol":"AGSTRA","name":"AGS TRANSACT TECH LTD","type":"sell","qty":6.0,"price":74.9,"total":449.4,"broker":"groww","avg_cost":105.5,"pnl":-183.6,"running_qty":0.0}]},"FRETAIL":{"name":"FUTURE RETAIL LIMITED","symbol":"FRETAIL","total_bought_qty":30.0,"total_sold_qty":30.0,"held_qty":0.0,"total_invested":1140.5,"total_received":996.0,"avg_cost":38.02,"realized_pnl":-144.5,"current_invested":0,"journey":[{"date":"2022-03-21","symbol":"FRETAIL","name":"FUTURE RETAIL LIMITED","type":"buy","qty":20.0,"price":38.65,"total":773.0,"broker":"groww","avg_after":38.65,"running_qty":20.0},{"date":"2022-03-21","symbol":"FRETAIL","name":"FUTURE RETAIL LIMITED","type":"buy","qty":10.0,"price":36.75,"total":367.5,"broker":"groww","avg_after":38.02,"running_qty":30.0},{"date":"2022-03-22","symbol":"FRETAIL","name":"FUTURE RETAIL LIMITED","type":"sell","qty":30.0,"price":33.2,"total":996.0,"broker":"groww","avg_cost":38.02,"pnl":-144.5,"running_qty":0.0}]},"PARAS":{"name":"PARAS DEF AND SPCE TECH L","symbol":"PARAS","total_bought_qty":7.0,"total_sold_qty":0,"held_qty":7.0,"total_invested":4735.1,"total_received":0,"avg_cost":676.44,"realized_pnl":0,"current_invested":4735.1,"journey":[{"date":"2022-03-21","symbol":"PARAS","name":"PARAS DEF AND SPCE TECH L","type":"buy","qty":2.0,"price":652.8,"total":1305.6,"broker":"groww","avg_after":652.8,"running_qty":2.0},{"date":"2022-04-18","symbol":"PARAS","name":"PARAS DEF AND SPCE TECH L","type":"buy","qty":5.0,"price":685.9,"total":3429.5,"broker":"groww","avg_after":676.44,"running_qty":7.0}]},"ASHOKLEY":{"name":"ASHOK LEYLAND LTD","symbol":"ASHOKLEY","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":1189.3,"total_received":0,"avg_cost":118.93,"realized_pnl":0,"current_invested":1189.3,"journey":[{"date":"2022-03-22","symbol":"ASHOKLEY","name":"ASHOK LEYLAND LTD","type":"buy","qty":7.0,"price":109.0,"total":763.0,"broker":"groww","avg_after":109.0,"running_qty":7.0},{"date":"2022-12-22","symbol":"ASHOKLEY","name":"ASHOK LEYLAND LTD","type":"buy","qty":3.0,"price":142.1,"total":426.3,"broker":"groww","avg_after":118.93,"running_qty":10.0}]},"ADANIPOWER":{"name":"ADANI POWER LTD","symbol":"ADANIPOWER","total_bought_qty":22.0,"total_sold_qty":5.0,"held_qty":17.0,"total_invested":5318.9,"total_received":3921.5,"avg_cost":241.77,"realized_pnl":2712.66,"current_invested":4110.06,"journey":[{"date":"2022-03-24","symbol":"ADANIPOWER","name":"ADANI POWER LTD","type":"buy","qty":1.0,"price":132.85,"total":132.85,"broker":"groww","avg_after":132.85,"running_qty":1.0},{"date":"2022-04-18","symbol":"ADANIPOWER","name":"ADANI POWER LTD","type":"buy","qty":10.0,"price":222.4,"total":2224.0,"broker":"groww","avg_after":214.26,"running_qty":11.0},{"date":"2022-12-22","symbol":"ADANIPOWER","name":"ADANI POWER LTD","type":"buy","qty":10.0,"price":276.0,"total":2760.0,"broker":"groww","avg_after":243.66,"running_qty":21.0},{"date":"2023-02-02","symbol":"ADANIPOWER","name":"ADANI POWER LTD","type":"buy","qty":1.0,"price":202.05,"total":202.05,"broker":"groww","avg_after":241.77,"running_qty":22.0},{"date":"2024-06-10","symbol":"ADANIPOWER","name":"ADANI POWER LTD","type":"sell","qty":5.0,"price":784.3,"total":3921.5,"broker":"groww","avg_cost":241.77,"pnl":2712.66,"running_qty":17.0}]},"RTNPOWER":{"name":"RATTANINDIA POWER LIMITED","symbol":"RTNPOWER","total_bought_qty":18.0,"total_sold_qty":18.0,"held_qty":0.0,"total_invested":98.7,"total_received":70.2,"avg_cost":5.48,"realized_pnl":-28.5,"current_invested":0,"journey":[{"date":"2022-03-24","symbol":"RTNPOWER","name":"RATTANINDIA POWER LIMITED","type":"buy","qty":16.0,"price":5.55,"total":88.8,"broker":"groww","avg_after":5.55,"running_qty":16.0},{"date":"2022-05-06","symbol":"RTNPOWER","name":"RATTANINDIA POWER LIMITED","type":"buy","qty":2.0,"price":4.95,"total":9.9,"broker":"groww","avg_after":5.48,"running_qty":18.0},{"date":"2022-12-22","symbol":"RTNPOWER","name":"RATTANINDIA POWER LIMITED","type":"sell","qty":18.0,"price":3.9,"total":70.2,"broker":"groww","avg_cost":5.48,"pnl":-28.5,"running_qty":0.0}]},"INOXLEISUR":{"name":"INOX LEISURE LIMITED","symbol":"INOXLEISUR","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":2818.0,"total_received":2560.0,"avg_cost":563.6,"realized_pnl":-258.0,"current_invested":0,"journey":[{"date":"2022-03-28","symbol":"INOXLEISUR","name":"INOX LEISURE LIMITED","type":"buy","qty":5.0,"price":563.6,"total":2818.0,"broker":"groww","avg_after":563.6,"running_qty":5.0},{"date":"2022-04-04","symbol":"INOXLEISUR","name":"INOX LEISURE LIMITED","type":"sell","qty":5.0,"price":512.0,"total":2560.0,"broker":"groww","avg_cost":563.6,"pnl":-258.0,"running_qty":0.0}]},"DABUR":{"name":"DABUR INDIA LTD","symbol":"DABUR","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":2771.0,"total_received":2641.5,"avg_cost":554.2,"realized_pnl":-129.5,"current_invested":0,"journey":[{"date":"2022-04-18","symbol":"DABUR","name":"DABUR INDIA LTD","type":"buy","qty":5.0,"price":554.2,"total":2771.0,"broker":"groww","avg_after":554.2,"running_qty":5.0},{"date":"2025-11-17","symbol":"DABUR","name":"DABUR INDIA LTD","type":"sell","qty":5.0,"price":528.3,"total":2641.5,"broker":"groww","avg_cost":554.2,"pnl":-129.5,"running_qty":0.0}]},"LATENTVIEW":{"name":"LATENT VIEW ANALYTICS LTD","symbol":"LATENTVIEW","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":2434.75,"total_received":2562.5,"avg_cost":486.95,"realized_pnl":127.75,"current_invested":0,"journey":[{"date":"2022-04-18","symbol":"LATENTVIEW","name":"LATENT VIEW ANALYTICS LTD","type":"buy","qty":5.0,"price":486.95,"total":2434.75,"broker":"groww","avg_after":486.95,"running_qty":5.0},{"date":"2024-06-10","symbol":"LATENTVIEW","name":"LATENT VIEW ANALYTICS LTD","type":"sell","qty":5.0,"price":512.5,"total":2562.5,"broker":"groww","avg_cost":486.95,"pnl":127.75,"running_qty":0.0}]},"JINDALSTEL":{"name":"JINDAL STEEL LIMITED","symbol":"JINDALSTEL","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":4569.0,"total_received":0,"avg_cost":456.9,"realized_pnl":0,"current_invested":4569.0,"journey":[{"date":"2022-04-18","symbol":"JINDALSTEL","name":"JINDAL STEEL LIMITED","type":"buy","qty":5.0,"price":551.1,"total":2755.5,"broker":"groww","avg_after":551.1,"running_qty":5.0},{"date":"2022-06-06","symbol":"JINDALSTEL","name":"JINDAL STEEL LIMITED","type":"buy","qty":5.0,"price":362.7,"total":1813.5,"broker":"groww","avg_after":456.9,"running_qty":10.0}]},"HINDALCO":{"name":"HINDALCO  INDUSTRIES  LTD","symbol":"HINDALCO","total_bought_qty":7.0,"total_sold_qty":0,"held_qty":7.0,"total_invested":3846.1,"total_received":0,"avg_cost":549.44,"realized_pnl":0,"current_invested":3846.1,"journey":[{"date":"2022-04-18","symbol":"HINDALCO","name":"HINDALCO  INDUSTRIES  LTD","type":"buy","qty":5.0,"price":546.4,"total":2732.0,"broker":"groww","avg_after":546.4,"running_qty":5.0},{"date":"2025-04-07","symbol":"HINDALCO","name":"HINDALCO  INDUSTRIES  LTD","type":"buy","qty":2.0,"price":557.05,"total":1114.1,"broker":"groww","avg_after":549.44,"running_qty":7.0}]},"ICICIPRULI":{"name":"ICICI PRU LIFE INS CO LTD","symbol":"ICICIPRULI","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":2818.25,"total_received":0,"avg_cost":563.65,"realized_pnl":0,"current_invested":2818.25,"journey":[{"date":"2022-04-18","symbol":"ICICIPRULI","name":"ICICI PRU LIFE INS CO LTD","type":"buy","qty":5.0,"price":563.65,"total":2818.25,"broker":"groww","avg_after":563.65,"running_qty":5.0}]},"ONGC":{"name":"OIL AND NATURAL GAS CORP.","symbol":"ONGC","total_bought_qty":20.0,"total_sold_qty":0,"held_qty":20.0,"total_invested":3193.2,"total_received":0,"avg_cost":159.66,"realized_pnl":0,"current_invested":3193.2,"journey":[{"date":"2022-04-18","symbol":"ONGC","name":"OIL AND NATURAL GAS CORP.","type":"buy","qty":5.0,"price":177.4,"total":887.0,"broker":"groww","avg_after":177.4,"running_qty":5.0},{"date":"2022-05-02","symbol":"ONGC","name":"OIL AND NATURAL GAS CORP.","type":"buy","qty":5.0,"price":158.2,"total":791.0,"broker":"groww","avg_after":167.8,"running_qty":10.0},{"date":"2022-05-02","symbol":"ONGC","name":"OIL AND NATURAL GAS CORP.","type":"buy","qty":1.0,"price":157.25,"total":157.25,"broker":"groww","avg_after":166.84,"running_qty":11.0},{"date":"2022-05-04","symbol":"ONGC","name":"OIL AND NATURAL GAS CORP.","type":"buy","qty":6.0,"price":161.6,"total":969.6,"broker":"groww","avg_after":164.99,"running_qty":17.0},{"date":"2022-07-25","symbol":"ONGC","name":"OIL AND NATURAL GAS CORP.","type":"buy","qty":3.0,"price":129.45,"total":388.35,"broker":"groww","avg_after":159.66,"running_qty":20.0}]},"ADANIPORTS":{"name":"ADANI PORT & SEZ LTD","symbol":"ADANIPORTS","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":3922.0,"total_received":0,"avg_cost":784.4,"realized_pnl":0,"current_invested":3922.0,"journey":[{"date":"2022-05-02","symbol":"ADANIPORTS","name":"ADANI PORT & SEZ LTD","type":"buy","qty":2.0,"price":851.0,"total":1702.0,"broker":"groww","avg_after":851.0,"running_qty":2.0},{"date":"2022-06-03","symbol":"ADANIPORTS","name":"ADANI PORT & SEZ LTD","type":"buy","qty":3.0,"price":740.0,"total":2220.0,"broker":"groww","avg_after":784.4,"running_qty":5.0}]},"M&M":{"name":"MAHINDRA & MAHINDRA LTD","symbol":"M&M","total_bought_qty":3.0,"total_sold_qty":3.0,"held_qty":0.0,"total_invested":2750.85,"total_received":8490.3,"avg_cost":916.95,"realized_pnl":5739.45,"current_invested":0,"journey":[{"date":"2022-05-02","symbol":"M&M","name":"MAHINDRA & MAHINDRA LTD","type":"buy","qty":3.0,"price":916.95,"total":2750.85,"broker":"groww","avg_after":916.95,"running_qty":3.0},{"date":"2024-06-10","symbol":"M&M","name":"MAHINDRA & MAHINDRA LTD","type":"sell","qty":3.0,"price":2830.1,"total":8490.3,"broker":"groww","avg_cost":916.95,"pnl":5739.45,"running_qty":0.0}]},"TECHM":{"name":"TECH MAHINDRA LIMITED","symbol":"TECHM","total_bought_qty":6.0,"total_sold_qty":0,"held_qty":6.0,"total_invested":6717.35,"total_received":0,"avg_cost":1119.56,"realized_pnl":0,"current_invested":6717.35,"journey":[{"date":"2022-05-02","symbol":"TECHM","name":"TECH MAHINDRA LIMITED","type":"buy","qty":2.0,"price":1239.75,"total":2479.5,"broker":"groww","avg_after":1239.75,"running_qty":2.0},{"date":"2022-11-30","symbol":"TECHM","name":"TECH MAHINDRA LIMITED","type":"buy","qty":3.0,"price":1072.9,"total":3218.7,"broker":"groww","avg_after":1139.64,"running_qty":5.0},{"date":"2022-12-19","symbol":"TECHM","name":"TECH MAHINDRA LIMITED","type":"buy","qty":1.0,"price":1019.15,"total":1019.15,"broker":"groww","avg_after":1119.56,"running_qty":6.0}]},"MAXHEALTH":{"name":"MAX HEALTHCARE INS LTD","symbol":"MAXHEALTH","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":2016.5,"total_received":4500.25,"avg_cost":403.3,"realized_pnl":2483.75,"current_invested":0,"journey":[{"date":"2022-05-02","symbol":"MAXHEALTH","name":"MAX HEALTHCARE INS LTD","type":"buy","qty":5.0,"price":403.3,"total":2016.5,"broker":"groww","avg_after":403.3,"running_qty":5.0},{"date":"2024-07-12","symbol":"MAXHEALTH","name":"MAX HEALTHCARE INS LTD","type":"sell","qty":5.0,"price":900.05,"total":4500.25,"broker":"groww","avg_cost":403.3,"pnl":2483.75,"running_qty":0.0}]},"JUBLFOOD":{"name":"JUBILANT FOODWORKS LTD","symbol":"JUBLFOOD","total_bought_qty":2.0,"total_sold_qty":2.0,"held_qty":0.0,"total_invested":999.8,"total_received":952.0,"avg_cost":499.9,"realized_pnl":-47.8,"current_invested":0,"journey":[{"date":"2022-05-06","symbol":"JUBLFOOD","name":"JUBILANT FOODWORKS LTD","type":"buy","qty":2.0,"price":499.9,"total":999.8,"broker":"groww","avg_after":499.9,"running_qty":2.0},{"date":"2023-07-31","symbol":"JUBLFOOD","name":"JUBILANT FOODWORKS LTD","type":"sell","qty":2.0,"price":476.0,"total":952.0,"broker":"groww","avg_cost":499.9,"pnl":-47.8,"running_qty":0.0}]},"INFY":{"name":"INFOSYS LIMITED","symbol":"INFY","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":3035.45,"total_received":0,"avg_cost":1517.72,"realized_pnl":0,"current_invested":3035.45,"journey":[{"date":"2022-05-06","symbol":"INFY","name":"INFOSYS LIMITED","type":"buy","qty":1.0,"price":1540.25,"total":1540.25,"broker":"groww","avg_after":1540.25,"running_qty":1.0},{"date":"2022-07-25","symbol":"INFY","name":"INFOSYS LIMITED","type":"buy","qty":1.0,"price":1495.2,"total":1495.2,"broker":"groww","avg_after":1517.72,"running_qty":2.0}]},"LICI":{"name":"LIFE INSURA CORP OF INDIA","symbol":"LICI","total_bought_qty":6.0,"total_sold_qty":0,"held_qty":6.0,"total_invested":4687.0,"total_received":0,"avg_cost":781.17,"realized_pnl":0,"current_invested":4687.0,"journey":[{"date":"2022-06-03","symbol":"LICI","name":"LIFE INSURA CORP OF INDIA","type":"buy","qty":5.0,"price":800.05,"total":4000.25,"broker":"groww","avg_after":800.05,"running_qty":5.0},{"date":"2022-12-22","symbol":"LICI","name":"LIFE INSURA CORP OF INDIA","type":"buy","qty":1.0,"price":686.75,"total":686.75,"broker":"groww","avg_after":781.17,"running_qty":6.0}]},"BSE":{"name":"BSE LIMITED","symbol":"BSE","total_bought_qty":7.0,"total_sold_qty":4.0,"held_qty":3.0,"total_invested":4409.5,"total_received":12637.0,"avg_cost":629.93,"realized_pnl":10117.29,"current_invested":1889.79,"journey":[{"date":"2022-07-25","symbol":"BSE","name":"BSE LIMITED","type":"buy","qty":5.0,"price":663.7,"total":3318.5,"broker":"groww","avg_after":663.7,"running_qty":5.0},{"date":"2022-12-22","symbol":"BSE","name":"BSE LIMITED","type":"buy","qty":2.0,"price":545.5,"total":1091.0,"broker":"groww","avg_after":629.93,"running_qty":7.0},{"date":"2024-06-10","symbol":"BSE","name":"BSE LIMITED","type":"sell","qty":3.0,"price":2692.65,"total":8077.95,"broker":"groww","avg_cost":629.93,"pnl":6188.16,"running_qty":4.0},{"date":"2024-10-14","symbol":"BSE","name":"BSE LIMITED","type":"sell","qty":1.0,"price":4559.05,"total":4559.05,"broker":"groww","avg_cost":629.93,"pnl":3929.12,"running_qty":3.0}]},"VOLTAS":{"name":"VOLTAS LTD","symbol":"VOLTAS","total_bought_qty":3.0,"total_sold_qty":0,"held_qty":3.0,"total_invested":2976.15,"total_received":0,"avg_cost":992.05,"realized_pnl":0,"current_invested":2976.15,"journey":[{"date":"2022-07-25","symbol":"VOLTAS","name":"VOLTAS LTD","type":"buy","qty":3.0,"price":992.05,"total":2976.15,"broker":"groww","avg_after":992.05,"running_qty":3.0}]},"VBL":{"name":"VARUN BEVERAGES LIMITED","symbol":"VBL","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":1750.9,"total_received":0,"avg_cost":875.45,"realized_pnl":0,"current_invested":1750.9,"journey":[{"date":"2022-07-25","symbol":"VBL","name":"VARUN BEVERAGES LIMITED","type":"buy","qty":2.0,"price":875.45,"total":1750.9,"broker":"groww","avg_after":875.45,"running_qty":2.0}]},"BERGEPAINT":{"name":"BERGER PAINTS (I) LTD","symbol":"BERGEPAINT","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":2933.75,"total_received":0,"avg_cost":586.75,"realized_pnl":0,"current_invested":2933.75,"journey":[{"date":"2022-07-25","symbol":"BERGEPAINT","name":"BERGER PAINTS (I) LTD","type":"buy","qty":5.0,"price":586.75,"total":2933.75,"broker":"groww","avg_after":586.75,"running_qty":5.0}]},"TATACHEM":{"name":"TATA CHEMICALS LTD","symbol":"TATACHEM","total_bought_qty":6.0,"total_sold_qty":0,"held_qty":6.0,"total_invested":5295.35,"total_received":0,"avg_cost":882.56,"realized_pnl":0,"current_invested":5295.35,"journey":[{"date":"2022-07-25","symbol":"TATACHEM","name":"TATA CHEMICALS LTD","type":"buy","qty":5.0,"price":882.55,"total":4412.75,"broker":"groww","avg_after":882.55,"running_qty":5.0},{"date":"2022-07-25","symbol":"TATACHEM","name":"TATA CHEMICALS LTD","type":"buy","qty":1.0,"price":882.6,"total":882.6,"broker":"groww","avg_after":882.56,"running_qty":6.0}]},"DREAMFOLKS":{"name":"DREAMFOLKS SERVICES LTD","symbol":"DREAMFOLKS","total_bought_qty":2.0,"total_sold_qty":2.0,"held_qty":0.0,"total_invested":908.0,"total_received":744.1,"avg_cost":454.0,"realized_pnl":-163.9,"current_invested":0,"journey":[{"date":"2022-09-06","symbol":"DREAMFOLKS","name":"DREAMFOLKS SERVICES LTD","type":"buy","qty":2.0,"price":454.0,"total":908.0,"broker":"groww","avg_after":454.0,"running_qty":2.0},{"date":"2022-11-29","symbol":"DREAMFOLKS","name":"DREAMFOLKS SERVICES LTD","type":"sell","qty":2.0,"price":372.05,"total":744.1,"broker":"groww","avg_cost":454.0,"pnl":-163.9,"running_qty":0.0}]},"HARSHA":{"name":"HARSHA ENGINEERS INT LTD","symbol":"HARSHA","total_bought_qty":2.0,"total_sold_qty":2.0,"held_qty":0.0,"total_invested":1027.6,"total_received":740.1,"avg_cost":513.8,"realized_pnl":-287.5,"current_invested":0,"journey":[{"date":"2022-09-27","symbol":"HARSHA","name":"HARSHA ENGINEERS INT LTD","type":"buy","qty":2.0,"price":513.8,"total":1027.6,"broker":"groww","avg_after":513.8,"running_qty":2.0},{"date":"2022-12-22","symbol":"HARSHA","name":"HARSHA ENGINEERS INT LTD","type":"sell","qty":2.0,"price":370.05,"total":740.1,"broker":"groww","avg_cost":513.8,"pnl":-287.5,"running_qty":0.0}]},"KRITIKA":{"name":"KRITIKA WIRES LIMITED","symbol":"KRITIKA","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":432.0,"total_received":343.0,"avg_cost":21.6,"realized_pnl":-89.0,"current_invested":0,"journey":[{"date":"2022-10-18","symbol":"KRITIKA","name":"KRITIKA WIRES LIMITED","type":"buy","qty":20.0,"price":21.6,"total":432.0,"broker":"groww","avg_after":21.6,"running_qty":20.0},{"date":"2023-07-05","symbol":"KRITIKA","name":"KRITIKA WIRES LIMITED","type":"sell","qty":20.0,"price":17.15,"total":343.0,"broker":"groww","avg_cost":21.6,"pnl":-89.0,"running_qty":0.0}]},"CDSL":{"name":"CENTRAL DEPO SER (I) LTD","symbol":"CDSL","total_bought_qty":6.0,"total_sold_qty":0,"held_qty":6.0,"total_invested":7248.4,"total_received":0,"avg_cost":1208.07,"realized_pnl":0,"current_invested":7248.4,"journey":[{"date":"2022-10-24","symbol":"CDSL","name":"CENTRAL DEPO SER (I) LTD","type":"buy","qty":5.0,"price":1223.8,"total":6119.0,"broker":"groww","avg_after":1223.8,"running_qty":5.0},{"date":"2022-12-22","symbol":"CDSL","name":"CENTRAL DEPO SER (I) LTD","type":"buy","qty":1.0,"price":1129.4,"total":1129.4,"broker":"groww","avg_after":1208.07,"running_qty":6.0}]},"UBL":{"name":"UNITED BREWERIES LTD","symbol":"UBL","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":8222.75,"total_received":0,"avg_cost":1644.55,"realized_pnl":0,"current_invested":8222.75,"journey":[{"date":"2022-10-24","symbol":"UBL","name":"UNITED BREWERIES LTD","type":"buy","qty":5.0,"price":1644.55,"total":8222.75,"broker":"groww","avg_after":1644.55,"running_qty":5.0}]},"UNITDSPR":{"name":"UNITED SPIRITS LIMITED","symbol":"UNITDSPR","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":4160.0,"total_received":0,"avg_cost":832.0,"realized_pnl":0,"current_invested":4160.0,"journey":[{"date":"2022-10-24","symbol":"UNITDSPR","name":"UNITED SPIRITS LIMITED","type":"buy","qty":5.0,"price":832.0,"total":4160.0,"broker":"groww","avg_after":832.0,"running_qty":5.0}]},"TATASTEEL":{"name":"TATA STEEL LIMITED","symbol":"TATASTEEL","total_bought_qty":20.0,"total_sold_qty":0,"held_qty":20.0,"total_invested":2035.0,"total_received":0,"avg_cost":101.75,"realized_pnl":0,"current_invested":2035.0,"journey":[{"date":"2022-10-24","symbol":"TATASTEEL","name":"TATA STEEL LIMITED","type":"buy","qty":10.0,"price":101.25,"total":1012.5,"broker":"groww","avg_after":101.25,"running_qty":10.0},{"date":"2022-11-02","symbol":"TATASTEEL","name":"TATA STEEL LIMITED","type":"buy","qty":10.0,"price":102.25,"total":1022.5,"broker":"groww","avg_after":101.75,"running_qty":20.0}]},"SBC":{"name":"SBC EXPORTS LIMITED","symbol":"SBC","total_bought_qty":30.0,"total_sold_qty":30.0,"held_qty":0.0,"total_invested":420.5,"total_received":625.5,"avg_cost":14.02,"realized_pnl":205.0,"current_invested":0,"journey":[{"date":"2022-11-29","symbol":"SBC","name":"SBC EXPORTS LIMITED","type":"buy","qty":20.0,"price":13.85,"total":277.0,"broker":"groww","avg_after":13.85,"running_qty":20.0},{"date":"2022-11-29","symbol":"SBC","name":"SBC EXPORTS LIMITED","type":"buy","qty":10.0,"price":14.35,"total":143.5,"broker":"groww","avg_after":14.02,"running_qty":30.0},{"date":"2023-06-13","symbol":"SBC","name":"SBC EXPORTS LIMITED","type":"sell","qty":30.0,"price":20.85,"total":625.5,"broker":"groww","avg_cost":14.02,"pnl":205.0,"running_qty":0.0}]},"IRFC":{"name":"INDIAN RAILWAY FIN CORP L","symbol":"IRFC","total_bought_qty":50.0,"total_sold_qty":0,"held_qty":50.0,"total_invested":1741.5,"total_received":0,"avg_cost":34.83,"realized_pnl":0,"current_invested":1741.5,"journey":[{"date":"2022-11-29","symbol":"IRFC","name":"INDIAN RAILWAY FIN CORP L","type":"buy","qty":20.0,"price":35.3,"total":706.0,"broker":"groww","avg_after":35.3,"running_qty":20.0},{"date":"2022-11-30","symbol":"IRFC","name":"INDIAN RAILWAY FIN CORP L","type":"buy","qty":20.0,"price":36.0,"total":720.0,"broker":"groww","avg_after":35.65,"running_qty":40.0},{"date":"2022-12-22","symbol":"IRFC","name":"INDIAN RAILWAY FIN CORP L","type":"buy","qty":10.0,"price":31.55,"total":315.5,"broker":"groww","avg_after":34.83,"running_qty":50.0}]},"TTML":{"name":"TATA TELESERV(MAHARASTRA)","symbol":"TTML","total_bought_qty":20.0,"total_sold_qty":0,"held_qty":20.0,"total_invested":1859.5,"total_received":0,"avg_cost":92.97,"realized_pnl":0,"current_invested":1859.5,"journey":[{"date":"2022-12-14","symbol":"TTML","name":"TATA TELESERV(MAHARASTRA)","type":"buy","qty":10.0,"price":98.65,"total":986.5,"broker":"groww","avg_after":98.65,"running_qty":10.0},{"date":"2022-12-22","symbol":"TTML","name":"TATA TELESERV(MAHARASTRA)","type":"buy","qty":10.0,"price":87.3,"total":873.0,"broker":"groww","avg_after":92.97,"running_qty":20.0}]},"LAURUSLABS":{"name":"LAURUS LABS LIMITED","symbol":"LAURUSLABS","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":1929.0,"total_received":0,"avg_cost":385.8,"realized_pnl":0,"current_invested":1929.0,"journey":[{"date":"2022-12-19","symbol":"LAURUSLABS","name":"LAURUS LABS LIMITED","type":"buy","qty":5.0,"price":385.8,"total":1929.0,"broker":"groww","avg_after":385.8,"running_qty":5.0}]},"PEL":{"name":"PIRAMAL ENTERPRISES LTD","symbol":"PEL","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":4392.5,"total_received":0,"avg_cost":878.5,"realized_pnl":0,"current_invested":4392.5,"journey":[{"date":"2022-12-19","symbol":"PEL","name":"PIRAMAL ENTERPRISES LTD","type":"buy","qty":5.0,"price":878.5,"total":4392.5,"broker":"groww","avg_after":878.5,"running_qty":5.0}]},"EXIDEIND":{"name":"EXIDE INDUSTRIES LTD","symbol":"EXIDEIND","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":1772.5,"total_received":0,"avg_cost":177.25,"realized_pnl":0,"current_invested":1772.5,"journey":[{"date":"2022-12-29","symbol":"EXIDEIND","name":"EXIDE INDUSTRIES LTD","type":"buy","qty":10.0,"price":177.25,"total":1772.5,"broker":"groww","avg_after":177.25,"running_qty":10.0}]},"HINDPETRO":{"name":"HINDUSTAN PETROLEUM CORP","symbol":"HINDPETRO","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":2296.5,"total_received":0,"avg_cost":229.65,"realized_pnl":0,"current_invested":2296.5,"journey":[{"date":"2022-12-29","symbol":"HINDPETRO","name":"HINDUSTAN PETROLEUM CORP","type":"buy","qty":10.0,"price":229.65,"total":2296.5,"broker":"groww","avg_after":229.65,"running_qty":10.0}]},"COALINDIA":{"name":"COAL INDIA LTD","symbol":"COALINDIA","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":2218.5,"total_received":0,"avg_cost":221.85,"realized_pnl":0,"current_invested":2218.5,"journey":[{"date":"2022-12-29","symbol":"COALINDIA","name":"COAL INDIA LTD","type":"buy","qty":10.0,"price":221.85,"total":2218.5,"broker":"groww","avg_after":221.85,"running_qty":10.0}]},"GATECHDVR":{"name":"GACM TECHNOLOGIES LIMITED","symbol":"GATECHDVR","total_bought_qty":100.0,"total_sold_qty":100.0,"held_qty":0.0,"total_invested":1300.0,"total_received":1200.0,"avg_cost":13.0,"realized_pnl":-100.0,"current_invested":0,"journey":[{"date":"2023-01-03","symbol":"GATECHDVR","name":"GACM TECHNOLOGIES LIMITED","type":"buy","qty":50.0,"price":12.95,"total":647.5,"broker":"groww","avg_after":12.95,"running_qty":50.0},{"date":"2023-01-03","symbol":"GATECHDVR","name":"GACM TECHNOLOGIES LIMITED","type":"buy","qty":50.0,"price":13.05,"total":652.5,"broker":"groww","avg_after":13.0,"running_qty":100.0},{"date":"2023-02-06","symbol":"GATECHDVR","name":"GACM TECHNOLOGIES LIMITED","type":"sell","qty":100.0,"price":12.0,"total":1200.0,"broker":"groww","avg_cost":13.0,"pnl":-100.0,"running_qty":0.0}]},"ADANIENSOL":{"name":"ADANI ENERGY SOLUTION LTD","symbol":"ADANIENSOL","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":2311.45,"total_received":0,"avg_cost":1155.72,"realized_pnl":0,"current_invested":2311.45,"journey":[{"date":"2023-02-06","symbol":"ADANIENSOL","name":"ADANI ENERGY SOLUTION LTD","type":"buy","qty":1.0,"price":1256.45,"total":1256.45,"broker":"groww","avg_after":1256.45,"running_qty":1.0},{"date":"2024-02-05","symbol":"ADANIENSOL","name":"ADANI ENERGY SOLUTION LTD","type":"buy","qty":1.0,"price":1055.0,"total":1055.0,"broker":"groww","avg_after":1155.72,"running_qty":2.0}]},"MRCAGRO":{"name":"MRC AGROTECH LIMITED","symbol":"MRCAGRO","total_bought_qty":9.0,"total_sold_qty":9.0,"held_qty":0.0,"total_invested":477.9,"total_received":107.1,"avg_cost":53.1,"realized_pnl":-370.8,"current_invested":0,"journey":[{"date":"2023-06-19","symbol":"MRCAGRO","name":"MRC AGROTECH LIMITED","type":"buy","qty":8.0,"price":53.1,"total":424.8,"broker":"groww","avg_after":53.1,"running_qty":8.0},{"date":"2023-06-19","symbol":"MRCAGRO","name":"MRC AGROTECH LIMITED","type":"buy","qty":1.0,"price":53.1,"total":53.1,"broker":"groww","avg_after":53.1,"running_qty":9.0},{"date":"2023-11-15","symbol":"MRCAGRO","name":"MRC AGROTECH LIMITED","type":"sell","qty":9.0,"price":11.9,"total":107.1,"broker":"groww","avg_cost":53.1,"pnl":-370.8,"running_qty":0.0}]},"MOLDTKPAC":{"name":"MOLD-TEK PACKAGING LTD","symbol":"MOLDTKPAC","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":2119.8,"total_received":0,"avg_cost":1059.9,"realized_pnl":0,"current_invested":2119.8,"journey":[{"date":"2023-07-10","symbol":"MOLDTKPAC","name":"MOLD-TEK PACKAGING LTD","type":"buy","qty":2.0,"price":1059.9,"total":2119.8,"broker":"groww","avg_after":1059.9,"running_qty":2.0}]},"IREDA":{"name":"INDIAN RENEWABLE ENERGY","symbol":"IREDA","total_bought_qty":640.0,"total_sold_qty":580.0,"held_qty":60.0,"total_invested":43678.0,"total_received":42604.5,"avg_cost":68.25,"realized_pnl":3021.31,"current_invested":4094.81,"journey":[{"date":"2023-11-30","symbol":"IREDA","name":"INDIAN RENEWABLE ENERGY","type":"buy","qty":70.0,"price":67.0,"total":4690.0,"broker":"groww","avg_after":67.0,"running_qty":70.0},{"date":"2023-11-30","symbol":"IREDA","name":"INDIAN RENEWABLE ENERGY","type":"buy","qty":570.0,"price":68.4,"total":38988.0,"broker":"groww","avg_after":68.25,"running_qty":640.0},{"date":"2023-11-30","symbol":"IREDA","name":"INDIAN RENEWABLE ENERGY","type":"sell","qty":550.0,"price":67.65,"total":37207.5,"broker":"groww","avg_cost":68.25,"pnl":-328.28,"running_qty":90.0},{"date":"2024-06-10","symbol":"IREDA","name":"INDIAN RENEWABLE ENERGY","type":"sell","qty":30.0,"price":179.9,"total":5397.0,"broker":"groww","avg_cost":68.25,"pnl":3349.59,"running_qty":60.0}]},"JIOFIN":{"name":"JIO FIN SERVICES LTD","symbol":"JIOFIN","total_bought_qty":15.0,"total_sold_qty":0,"held_qty":15.0,"total_invested":3296.9,"total_received":0,"avg_cost":219.79,"realized_pnl":0,"current_invested":3296.9,"journey":[{"date":"2023-11-30","symbol":"JIOFIN","name":"JIO FIN SERVICES LTD","type":"buy","qty":10.0,"price":224.4,"total":2244.0,"broker":"groww","avg_after":224.4,"running_qty":10.0},{"date":"2025-04-07","symbol":"JIOFIN","name":"JIO FIN SERVICES LTD","type":"buy","qty":5.0,"price":210.58,"total":1052.9,"broker":"groww","avg_after":219.79,"running_qty":15.0}]},"GANDHAR":{"name":"GANDHAR OIL REFINE IND L","symbol":"GANDHAR","total_bought_qty":15.0,"total_sold_qty":0,"held_qty":15.0,"total_invested":4415.5,"total_received":0,"avg_cost":294.37,"realized_pnl":0,"current_invested":4415.5,"journey":[{"date":"2023-11-30","symbol":"GANDHAR","name":"GANDHAR OIL REFINE IND L","type":"buy","qty":10.0,"price":304.15,"total":3041.5,"broker":"groww","avg_after":304.15,"running_qty":10.0},{"date":"2023-12-29","symbol":"GANDHAR","name":"GANDHAR OIL REFINE IND L","type":"buy","qty":5.0,"price":274.8,"total":1374.0,"broker":"groww","avg_after":294.37,"running_qty":15.0}]},"TATATECH":{"name":"TATA TECHNOLOGIES LIMITED","symbol":"TATATECH","total_bought_qty":6.0,"total_sold_qty":0,"held_qty":6.0,"total_invested":6413.1,"total_received":0,"avg_cost":1068.85,"realized_pnl":0,"current_invested":6413.1,"journey":[{"date":"2023-12-06","symbol":"TATATECH","name":"TATA TECHNOLOGIES LIMITED","type":"buy","qty":1.0,"price":1188.0,"total":1188.0,"broker":"groww","avg_after":1188.0,"running_qty":1.0},{"date":"2023-12-06","symbol":"TATATECH","name":"TATA TECHNOLOGIES LIMITED","type":"buy","qty":1.0,"price":1187.0,"total":1187.0,"broker":"groww","avg_after":1187.5,"running_qty":2.0},{"date":"2024-01-23","symbol":"TATATECH","name":"TATA TECHNOLOGIES LIMITED","type":"buy","qty":1.0,"price":1143.6,"total":1143.6,"broker":"groww","avg_after":1172.87,"running_qty":3.0},{"date":"2024-01-24","symbol":"TATATECH","name":"TATA TECHNOLOGIES LIMITED","type":"buy","qty":1.0,"price":1142.75,"total":1142.75,"broker":"groww","avg_after":1165.34,"running_qty":4.0},{"date":"2024-01-25","symbol":"TATATECH","name":"TATA TECHNOLOGIES LIMITED","type":"buy","qty":1.0,"price":1143.95,"total":1143.95,"broker":"groww","avg_after":1161.06,"running_qty":5.0},{"date":"2025-04-07","symbol":"TATATECH","name":"TATA TECHNOLOGIES LIMITED","type":"buy","qty":1.0,"price":607.8,"total":607.8,"broker":"groww","avg_after":1068.85,"running_qty":6.0}]},"UTKARSHBNK":{"name":"UTKARSH SMALL FIN BANK L","symbol":"UTKARSHBNK","total_bought_qty":89.0,"total_sold_qty":89.0,"held_qty":0.0,"total_invested":4654.95,"total_received":4753.49,"avg_cost":52.3,"realized_pnl":98.54,"current_invested":0,"journey":[{"date":"2023-12-11","symbol":"UTKARSHBNK","name":"UTKARSH SMALL FIN BANK L","type":"buy","qty":20.0,"price":52.35,"total":1047.0,"broker":"groww","avg_after":52.35,"running_qty":20.0},{"date":"2023-12-14","symbol":"UTKARSHBNK","name":"UTKARSH SMALL FIN BANK L","type":"buy","qty":1.0,"price":51.55,"total":51.55,"broker":"groww","avg_after":52.31,"running_qty":21.0},{"date":"2024-06-03","symbol":"UTKARSHBNK","name":"UTKARSH SMALL FIN BANK L","type":"buy","qty":68.0,"price":52.3,"total":3556.4,"broker":"groww","avg_after":52.3,"running_qty":89.0},{"date":"2024-06-18","symbol":"UTKARSHBNK","name":"UTKARSH SMALL FIN BANK L","type":"sell","qty":89.0,"price":53.41,"total":4753.49,"broker":"groww","avg_cost":52.3,"pnl":98.54,"running_qty":0.0}]},"MUTHOOTMF":{"name":"MUTHOOT MICROFIN LIMITED","symbol":"MUTHOOTMF","total_bought_qty":7.0,"total_sold_qty":0,"held_qty":7.0,"total_invested":1713.3,"total_received":0,"avg_cost":244.76,"realized_pnl":0,"current_invested":1713.3,"journey":[{"date":"2023-12-29","symbol":"MUTHOOTMF","name":"MUTHOOT MICROFIN LIMITED","type":"buy","qty":2.0,"price":252.4,"total":504.8,"broker":"groww","avg_after":252.4,"running_qty":2.0},{"date":"2024-01-15","symbol":"MUTHOOTMF","name":"MUTHOOT MICROFIN LIMITED","type":"buy","qty":5.0,"price":241.7,"total":1208.5,"broker":"groww","avg_after":244.76,"running_qty":7.0}]},"HBLENGINE":{"name":"HBL ENGINEERING LTD","symbol":"HBLENGINE","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":10370.0,"total_received":10768.75,"avg_cost":518.5,"realized_pnl":398.75,"current_invested":0,"journey":[{"date":"2024-01-03","symbol":"HBLENGINE","name":"HBL ENGINEERING LTD","type":"buy","qty":10.0,"price":464.65,"total":4646.5,"broker":"groww","avg_after":464.65,"running_qty":10.0},{"date":"2024-01-04","symbol":"HBLENGINE","name":"HBL ENGINEERING LTD","type":"sell","qty":5.0,"price":455.2,"total":2276.0,"broker":"groww","avg_cost":464.65,"pnl":-47.25,"running_qty":5.0},{"date":"2024-01-23","symbol":"HBLENGINE","name":"HBL ENGINEERING LTD","type":"sell","qty":5.0,"price":453.55,"total":2267.75,"broker":"groww","avg_cost":464.65,"pnl":-55.5,"running_qty":0.0},{"date":"2024-07-09","symbol":"HBLENGINE","name":"HBL ENGINEERING LTD","type":"buy","qty":10.0,"price":572.35,"total":5723.5,"broker":"groww","avg_after":572.35,"running_qty":10.0},{"date":"2024-07-29","symbol":"HBLENGINE","name":"HBL ENGINEERING LTD","type":"sell","qty":10.0,"price":622.5,"total":6225.0,"broker":"groww","avg_cost":572.35,"pnl":501.5,"running_qty":0.0}]},"GMDCLTD":{"name":"GUJARAT MINERAL DEV CORP","symbol":"GMDCLTD","total_bought_qty":10.0,"total_sold_qty":10.0,"held_qty":0.0,"total_invested":4365.0,"total_received":4403.6,"avg_cost":436.5,"realized_pnl":38.6,"current_invested":0,"journey":[{"date":"2024-01-03","symbol":"GMDCLTD","name":"GUJARAT MINERAL DEV CORP","type":"buy","qty":10.0,"price":436.5,"total":4365.0,"broker":"groww","avg_after":436.5,"running_qty":10.0},{"date":"2024-01-23","symbol":"GMDCLTD","name":"GUJARAT MINERAL DEV CORP","type":"sell","qty":10.0,"price":440.36,"total":4403.6,"broker":"groww","avg_cost":436.5,"pnl":38.6,"running_qty":0.0}]},"GTPL":{"name":"GTPL HATHWAY LIMITED","symbol":"GTPL","total_bought_qty":10.0,"total_sold_qty":10.0,"held_qty":0.0,"total_invested":2076.0,"total_received":1703.2,"avg_cost":207.6,"realized_pnl":-372.8,"current_invested":0,"journey":[{"date":"2024-01-08","symbol":"GTPL","name":"GTPL HATHWAY LIMITED","type":"buy","qty":10.0,"price":207.6,"total":2076.0,"broker":"groww","avg_after":207.6,"running_qty":10.0},{"date":"2024-09-18","symbol":"GTPL","name":"GTPL HATHWAY LIMITED","type":"sell","qty":10.0,"price":170.32,"total":1703.2,"broker":"groww","avg_cost":207.6,"pnl":-372.8,"running_qty":0.0}]},"JSWINFRA":{"name":"JSW INFRASTRUCTURE LTD","symbol":"JSWINFRA","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":2161.5,"total_received":0,"avg_cost":216.15,"realized_pnl":0,"current_invested":2161.5,"journey":[{"date":"2024-01-08","symbol":"JSWINFRA","name":"JSW INFRASTRUCTURE LTD","type":"buy","qty":10.0,"price":216.15,"total":2161.5,"broker":"groww","avg_after":216.15,"running_qty":10.0}]},"BALRAMCHIN":{"name":"BALRAMPUR CHINI MILLS LTD","symbol":"BALRAMCHIN","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":1987.0,"total_received":2882.7,"avg_cost":397.4,"realized_pnl":895.7,"current_invested":0,"journey":[{"date":"2024-01-08","symbol":"BALRAMCHIN","name":"BALRAMPUR CHINI MILLS LTD","type":"buy","qty":5.0,"price":397.4,"total":1987.0,"broker":"groww","avg_after":397.4,"running_qty":5.0},{"date":"2024-09-17","symbol":"BALRAMCHIN","name":"BALRAMPUR CHINI MILLS LTD","type":"sell","qty":3.0,"price":564.9,"total":1694.7,"broker":"groww","avg_cost":397.4,"pnl":502.5,"running_qty":2.0},{"date":"2024-09-23","symbol":"BALRAMCHIN","name":"BALRAMPUR CHINI MILLS LTD","type":"sell","qty":2.0,"price":594.0,"total":1188.0,"broker":"groww","avg_cost":397.4,"pnl":393.2,"running_qty":0.0}]},"EASEMYTRIP":{"name":"EASY TRIP PLANNERS LTD","symbol":"EASEMYTRIP","total_bought_qty":79.0,"total_sold_qty":0,"held_qty":79.0,"total_invested":3533.45,"total_received":0,"avg_cost":44.73,"realized_pnl":0,"current_invested":3533.45,"journey":[{"date":"2024-01-09","symbol":"EASEMYTRIP","name":"EASY TRIP PLANNERS LTD","type":"buy","qty":25.0,"price":46.2,"total":1155.0,"broker":"groww","avg_after":46.2,"running_qty":25.0},{"date":"2024-01-18","symbol":"EASEMYTRIP","name":"EASY TRIP PLANNERS LTD","type":"buy","qty":5.0,"price":45.55,"total":227.75,"broker":"groww","avg_after":46.09,"running_qty":30.0},{"date":"2024-01-23","symbol":"EASEMYTRIP","name":"EASY TRIP PLANNERS LTD","type":"buy","qty":30.0,"price":44.9,"total":1347.0,"broker":"groww","avg_after":45.5,"running_qty":60.0},{"date":"2024-06-11","symbol":"EASEMYTRIP","name":"EASY TRIP PLANNERS LTD","type":"buy","qty":19.0,"price":42.3,"total":803.7,"broker":"groww","avg_after":44.73,"running_qty":79.0}]},"RENUKA":{"name":"SHREE RENUKA SUGARS LTD","symbol":"RENUKA","total_bought_qty":25.0,"total_sold_qty":25.0,"held_qty":0.0,"total_invested":1151.25,"total_received":1242.0,"avg_cost":46.05,"realized_pnl":90.75,"current_invested":0,"journey":[{"date":"2024-01-16","symbol":"RENUKA","name":"SHREE RENUKA SUGARS LTD","type":"buy","qty":25.0,"price":46.05,"total":1151.25,"broker":"groww","avg_after":46.05,"running_qty":25.0},{"date":"2024-06-27","symbol":"RENUKA","name":"SHREE RENUKA SUGARS LTD","type":"sell","qty":25.0,"price":49.68,"total":1242.0,"broker":"groww","avg_cost":46.05,"pnl":90.75,"running_qty":0.0}]},"SBICARD":{"name":"SBI CARDS & PAY SER LTD","symbol":"SBICARD","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":3791.25,"total_received":0,"avg_cost":758.25,"realized_pnl":0,"current_invested":3791.25,"journey":[{"date":"2024-01-17","symbol":"SBICARD","name":"SBI CARDS & PAY SER LTD","type":"buy","qty":5.0,"price":758.25,"total":3791.25,"broker":"groww","avg_after":758.25,"running_qty":5.0}]},"HDFCBANK":{"name":"HDFC BANK LTD","symbol":"HDFCBANK","total_bought_qty":6.0,"total_sold_qty":6.0,"held_qty":0.0,"total_invested":8883.1,"total_received":9382.8,"avg_cost":1480.52,"realized_pnl":499.7,"current_invested":0,"journey":[{"date":"2024-01-18","symbol":"HDFCBANK","name":"HDFC BANK LTD","type":"buy","qty":1.0,"price":1500.55,"total":1500.55,"broker":"groww","avg_after":1500.55,"running_qty":1.0},{"date":"2024-01-18","symbol":"HDFCBANK","name":"HDFC BANK LTD","type":"buy","qty":3.0,"price":1507.95,"total":4523.85,"broker":"groww","avg_after":1506.1,"running_qty":4.0},{"date":"2024-01-23","symbol":"HDFCBANK","name":"HDFC BANK LTD","type":"buy","qty":2.0,"price":1429.35,"total":2858.7,"broker":"groww","avg_after":1480.52,"running_qty":6.0},{"date":"2024-06-10","symbol":"HDFCBANK","name":"HDFC BANK LTD","type":"sell","qty":6.0,"price":1563.8,"total":9382.8,"broker":"groww","avg_cost":1480.52,"pnl":499.7,"running_qty":0.0}]},"KOTAKBANK":{"name":"KOTAK MAHINDRA BANK LTD","symbol":"KOTAKBANK","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":3544.8,"total_received":0,"avg_cost":1772.4,"realized_pnl":0,"current_invested":3544.8,"journey":[{"date":"2024-01-23","symbol":"KOTAKBANK","name":"KOTAK MAHINDRA BANK LTD","type":"buy","qty":2.0,"price":1772.4,"total":3544.8,"broker":"groww","avg_after":1772.4,"running_qty":2.0}]},"ATGL":{"name":"ADANI TOTAL GAS LIMITED","symbol":"ATGL","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":4995.25,"total_received":0,"avg_cost":999.05,"realized_pnl":0,"current_invested":4995.25,"journey":[{"date":"2024-01-23","symbol":"ATGL","name":"ADANI TOTAL GAS LIMITED","type":"buy","qty":2.0,"price":995.75,"total":1991.5,"broker":"groww","avg_after":995.75,"running_qty":2.0},{"date":"2024-02-05","symbol":"ATGL","name":"ADANI TOTAL GAS LIMITED","type":"buy","qty":3.0,"price":1001.25,"total":3003.75,"broker":"groww","avg_after":999.05,"running_qty":5.0}]},"PNB":{"name":"PUNJAB NATIONAL BANK","symbol":"PNB","total_bought_qty":10.0,"total_sold_qty":10.0,"held_qty":0.0,"total_invested":989.0,"total_received":1272.0,"avg_cost":98.9,"realized_pnl":283.0,"current_invested":0,"journey":[{"date":"2024-01-23","symbol":"PNB","name":"PUNJAB NATIONAL BANK","type":"buy","qty":10.0,"price":98.9,"total":989.0,"broker":"groww","avg_after":98.9,"running_qty":10.0},{"date":"2024-06-10","symbol":"PNB","name":"PUNJAB NATIONAL BANK","type":"sell","qty":10.0,"price":127.2,"total":1272.0,"broker":"groww","avg_cost":98.9,"pnl":283.0,"running_qty":0.0}]},"UJJIVANSFB":{"name":"UJJIVAN SMALL FINANC BANK","symbol":"UJJIVANSFB","total_bought_qty":40.0,"total_sold_qty":40.0,"held_qty":0.0,"total_invested":1932.6,"total_received":2072.0,"avg_cost":48.31,"realized_pnl":139.4,"current_invested":0,"journey":[{"date":"2024-01-24","symbol":"UJJIVANSFB","name":"UJJIVAN SMALL FINANC BANK","type":"buy","qty":20.0,"price":57.3,"total":1146.0,"broker":"groww","avg_after":57.3,"running_qty":20.0},{"date":"2024-10-16","symbol":"UJJIVANSFB","name":"UJJIVAN SMALL FINANC BANK","type":"buy","qty":20.0,"price":39.33,"total":786.6,"broker":"groww","avg_after":48.31,"running_qty":40.0},{"date":"2025-11-03","symbol":"UJJIVANSFB","name":"UJJIVAN SMALL FINANC BANK","type":"sell","qty":40.0,"price":51.8,"total":2072.0,"broker":"groww","avg_cost":48.31,"pnl":139.4,"running_qty":0.0}]},"EQUITASBNK":{"name":"EQUITAS SMALL FIN BNK LTD","symbol":"EQUITASBNK","total_bought_qty":40.0,"total_sold_qty":0,"held_qty":40.0,"total_invested":3654.1,"total_received":0,"avg_cost":91.35,"realized_pnl":0,"current_invested":3654.1,"journey":[{"date":"2024-01-24","symbol":"EQUITASBNK","name":"EQUITAS SMALL FIN BNK LTD","type":"buy","qty":10.0,"price":107.35,"total":1073.5,"broker":"groww","avg_after":107.35,"running_qty":10.0},{"date":"2024-01-25","symbol":"EQUITASBNK","name":"EQUITAS SMALL FIN BNK LTD","type":"buy","qty":10.0,"price":105.2,"total":1052.0,"broker":"groww","avg_after":106.28,"running_qty":20.0},{"date":"2024-08-13","symbol":"EQUITASBNK","name":"EQUITAS SMALL FIN BNK LTD","type":"buy","qty":10.0,"price":76.47,"total":764.7,"broker":"groww","avg_after":96.34,"running_qty":30.0},{"date":"2024-08-13","symbol":"EQUITASBNK","name":"EQUITAS SMALL FIN BNK LTD","type":"buy","qty":10.0,"price":76.39,"total":763.9,"broker":"groww","avg_after":91.35,"running_qty":40.0}]},"NBCC":{"name":"NBCC (INDIA) LIMITED","symbol":"NBCC","total_bought_qty":10.0,"total_sold_qty":10.0,"held_qty":0.0,"total_invested":1023.0,"total_received":1426.2,"avg_cost":102.3,"realized_pnl":403.2,"current_invested":0,"journey":[{"date":"2024-01-24","symbol":"NBCC","name":"NBCC (INDIA) LIMITED","type":"buy","qty":10.0,"price":102.3,"total":1023.0,"broker":"groww","avg_after":102.3,"running_qty":10.0},{"date":"2024-06-10","symbol":"NBCC","name":"NBCC (INDIA) LIMITED","type":"sell","qty":10.0,"price":142.62,"total":1426.2,"broker":"groww","avg_cost":102.3,"pnl":403.2,"running_qty":0.0}]},"ICICIBANK":{"name":"ICICI BANK LTD.","symbol":"ICICIBANK","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":1996.0,"total_received":0,"avg_cost":998.0,"realized_pnl":0,"current_invested":1996.0,"journey":[{"date":"2024-01-24","symbol":"ICICIBANK","name":"ICICI BANK LTD.","type":"buy","qty":2.0,"price":998.0,"total":1996.0,"broker":"groww","avg_after":998.0,"running_qty":2.0}]},"IDFCFIRSTB":{"name":"IDFC FIRST BANK LIMITED","symbol":"IDFCFIRSTB","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":1593.0,"total_received":1528.0,"avg_cost":79.65,"realized_pnl":-65.0,"current_invested":0,"journey":[{"date":"2024-01-24","symbol":"IDFCFIRSTB","name":"IDFC FIRST BANK LIMITED","type":"buy","qty":20.0,"price":79.65,"total":1593.0,"broker":"groww","avg_after":79.65,"running_qty":20.0},{"date":"2025-10-20","symbol":"IDFCFIRSTB","name":"IDFC FIRST BANK LIMITED","type":"sell","qty":20.0,"price":76.4,"total":1528.0,"broker":"groww","avg_cost":79.65,"pnl":-65.0,"running_qty":0.0}]},"NHPC":{"name":"NHPC LTD","symbol":"NHPC","total_bought_qty":30.0,"total_sold_qty":0,"held_qty":30.0,"total_invested":2490.0,"total_received":0,"avg_cost":83.0,"realized_pnl":0,"current_invested":2490.0,"journey":[{"date":"2024-01-25","symbol":"NHPC","name":"NHPC LTD","type":"buy","qty":30.0,"price":83.0,"total":2490.0,"broker":"groww","avg_after":83.0,"running_qty":30.0}]},"MAHABANK":{"name":"BANK OF MAHARASHTRA","symbol":"MAHABANK","total_bought_qty":43.0,"total_sold_qty":43.0,"held_qty":0.0,"total_invested":2281.5,"total_received":2644.6,"avg_cost":53.06,"realized_pnl":363.1,"current_invested":0,"journey":[{"date":"2024-01-25","symbol":"MAHABANK","name":"BANK OF MAHARASHTRA","type":"buy","qty":13.0,"price":53.2,"total":691.6,"broker":"groww","avg_after":53.2,"running_qty":13.0},{"date":"2024-06-10","symbol":"MAHABANK","name":"BANK OF MAHARASHTRA","type":"sell","qty":13.0,"price":67.0,"total":871.0,"broker":"groww","avg_cost":53.2,"pnl":179.4,"running_qty":0.0},{"date":"2024-10-16","symbol":"MAHABANK","name":"BANK OF MAHARASHTRA","type":"buy","qty":20.0,"price":54.48,"total":1089.6,"broker":"groww","avg_after":54.48,"running_qty":20.0},{"date":"2024-10-22","symbol":"MAHABANK","name":"BANK OF MAHARASHTRA","type":"buy","qty":10.0,"price":50.03,"total":500.3,"broker":"groww","avg_after":53.0,"running_qty":30.0},{"date":"2025-10-20","symbol":"MAHABANK","name":"BANK OF MAHARASHTRA","type":"sell","qty":30.0,"price":59.12,"total":1773.6,"broker":"groww","avg_cost":53.0,"pnl":183.7,"running_qty":0.0}]},"YESBANK":{"name":"YES BANK LIMITED","symbol":"YESBANK","total_bought_qty":31.0,"total_sold_qty":31.0,"held_qty":0.0,"total_invested":661.75,"total_received":585.59,"avg_cost":21.35,"realized_pnl":-76.16,"current_invested":0,"journey":[{"date":"2024-01-30","symbol":"YESBANK","name":"YES BANK LIMITED","type":"buy","qty":3.0,"price":23.9,"total":71.7,"broker":"groww","avg_after":23.9,"running_qty":3.0},{"date":"2024-05-27","symbol":"YESBANK","name":"YES BANK LIMITED","type":"buy","qty":3.0,"price":22.95,"total":68.85,"broker":"groww","avg_after":23.43,"running_qty":6.0},{"date":"2024-10-28","symbol":"YESBANK","name":"YES BANK LIMITED","type":"buy","qty":20.0,"price":20.94,"total":418.8,"broker":"groww","avg_after":21.51,"running_qty":26.0},{"date":"2024-10-28","symbol":"YESBANK","name":"YES BANK LIMITED","type":"buy","qty":5.0,"price":20.48,"total":102.4,"broker":"groww","avg_after":21.35,"running_qty":31.0},{"date":"2025-08-18","symbol":"YESBANK","name":"YES BANK LIMITED","type":"sell","qty":31.0,"price":18.89,"total":585.59,"broker":"groww","avg_cost":21.35,"pnl":-76.16,"running_qty":0.0}]},"IRCON":{"name":"IRCON INTERNATIONAL LTD","symbol":"IRCON","total_bought_qty":15.0,"total_sold_qty":0,"held_qty":15.0,"total_invested":3357.95,"total_received":0,"avg_cost":223.86,"realized_pnl":0,"current_invested":3357.95,"journey":[{"date":"2024-02-05","symbol":"IRCON","name":"IRCON INTERNATIONAL LTD","type":"buy","qty":10.0,"price":230.4,"total":2304.0,"broker":"groww","avg_after":230.4,"running_qty":10.0},{"date":"2025-01-06","symbol":"IRCON","name":"IRCON INTERNATIONAL LTD","type":"buy","qty":5.0,"price":210.79,"total":1053.95,"broker":"groww","avg_after":223.86,"running_qty":15.0}]},"RVNL":{"name":"RAIL VIKAS NIGAM LIMITED","symbol":"RVNL","total_bought_qty":10.0,"total_sold_qty":5.0,"held_qty":5.0,"total_invested":3172.75,"total_received":1661.25,"avg_cost":317.27,"realized_pnl":204.75,"current_invested":1716.25,"journey":[{"date":"2024-02-05","symbol":"RVNL","name":"RAIL VIKAS NIGAM LIMITED","type":"buy","qty":5.0,"price":291.3,"total":1456.5,"broker":"groww","avg_after":291.3,"running_qty":5.0},{"date":"2025-10-20","symbol":"RVNL","name":"RAIL VIKAS NIGAM LIMITED","type":"sell","qty":5.0,"price":332.25,"total":1661.25,"broker":"groww","avg_cost":291.3,"pnl":204.75,"running_qty":0.0},{"date":"2026-02-01","symbol":"RVNL","name":"RAIL VIKAS NIGAM LIMITED","type":"buy","qty":5.0,"price":343.25,"total":1716.25,"broker":"groww","avg_after":343.25,"running_qty":5.0}]},"ADANIGREEN":{"name":"ADANI GREEN ENERGY LTD","symbol":"ADANIGREEN","total_bought_qty":2.0,"total_sold_qty":1.0,"held_qty":1.0,"total_invested":3315.5,"total_received":1844.8,"avg_cost":1657.75,"realized_pnl":166.6,"current_invested":1637.3,"journey":[{"date":"2024-02-05","symbol":"ADANIGREEN","name":"ADANI GREEN ENERGY LTD","type":"buy","qty":1.0,"price":1678.2,"total":1678.2,"broker":"groww","avg_after":1678.2,"running_qty":1.0},{"date":"2024-07-31","symbol":"ADANIGREEN","name":"ADANI GREEN ENERGY LTD","type":"sell","qty":1.0,"price":1844.8,"total":1844.8,"broker":"groww","avg_cost":1678.2,"pnl":166.6,"running_qty":0.0},{"date":"2024-10-28","symbol":"ADANIGREEN","name":"ADANI GREEN ENERGY LTD","type":"buy","qty":1.0,"price":1637.3,"total":1637.3,"broker":"groww","avg_after":1637.3,"running_qty":1.0}]},"CENTRALBK":{"name":"CENTRAL BANK OF INDIA","symbol":"CENTRALBK","total_bought_qty":20.0,"total_sold_qty":0,"held_qty":20.0,"total_invested":1296.0,"total_received":0,"avg_cost":64.8,"realized_pnl":0,"current_invested":1296.0,"journey":[{"date":"2024-02-05","symbol":"CENTRALBK","name":"CENTRAL BANK OF INDIA","type":"buy","qty":20.0,"price":64.8,"total":1296.0,"broker":"groww","avg_after":64.8,"running_qty":20.0}]},"UCOBANK":{"name":"UCO BANK","symbol":"UCOBANK","total_bought_qty":35.0,"total_sold_qty":0,"held_qty":35.0,"total_invested":1864.4,"total_received":0,"avg_cost":53.27,"realized_pnl":0,"current_invested":1864.4,"journey":[{"date":"2024-02-05","symbol":"UCOBANK","name":"UCO BANK","type":"buy","qty":20.0,"price":59.2,"total":1184.0,"broker":"groww","avg_after":59.2,"running_qty":20.0},{"date":"2024-10-16","symbol":"UCOBANK","name":"UCO BANK","type":"buy","qty":15.0,"price":45.36,"total":680.4,"broker":"groww","avg_after":53.27,"running_qty":35.0}]},"SAIL":{"name":"STEEL AUTHORITY OF INDIA","symbol":"SAIL","total_bought_qty":16.0,"total_sold_qty":10.0,"held_qty":6.0,"total_invested":2216.7,"total_received":1353.4,"avg_cost":138.54,"realized_pnl":36.4,"current_invested":899.7,"journey":[{"date":"2024-02-05","symbol":"SAIL","name":"STEEL AUTHORITY OF INDIA","type":"buy","qty":10.0,"price":131.7,"total":1317.0,"broker":"groww","avg_after":131.7,"running_qty":10.0},{"date":"2025-10-01","symbol":"SAIL","name":"STEEL AUTHORITY OF INDIA","type":"sell","qty":10.0,"price":135.34,"total":1353.4,"broker":"groww","avg_cost":131.7,"pnl":36.4,"running_qty":0.0},{"date":"2026-02-01","symbol":"SAIL","name":"STEEL AUTHORITY OF INDIA","type":"buy","qty":6.0,"price":149.95,"total":899.7,"broker":"groww","avg_after":149.95,"running_qty":6.0}]},"MRPL":{"name":"MRPL","symbol":"MRPL","total_bought_qty":30.0,"total_sold_qty":10.0,"held_qty":20.0,"total_invested":4866.9,"total_received":2070.2,"avg_cost":162.23,"realized_pnl":77.7,"current_invested":2874.4,"journey":[{"date":"2024-02-05","symbol":"MRPL","name":"MRPL","type":"buy","qty":10.0,"price":199.25,"total":1992.5,"broker":"groww","avg_after":199.25,"running_qty":10.0},{"date":"2024-06-10","symbol":"MRPL","name":"MRPL","type":"sell","qty":10.0,"price":207.02,"total":2070.2,"broker":"groww","avg_cost":199.25,"pnl":77.7,"running_qty":0.0},{"date":"2024-10-28","symbol":"MRPL","name":"MRPL","type":"buy","qty":20.0,"price":143.72,"total":2874.4,"broker":"groww","avg_after":143.72,"running_qty":20.0}]},"SJVN":{"name":"SJVN LTD","symbol":"SJVN","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":1598.5,"total_received":0,"avg_cost":159.85,"realized_pnl":0,"current_invested":1598.5,"journey":[{"date":"2024-02-05","symbol":"SJVN","name":"SJVN LTD","type":"buy","qty":10.0,"price":159.85,"total":1598.5,"broker":"groww","avg_after":159.85,"running_qty":10.0}]},"NLCINDIA":{"name":"NLC INDIA LIMITED","symbol":"NLCINDIA","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":1403.25,"total_received":1323.25,"avg_cost":280.65,"realized_pnl":-80.0,"current_invested":0,"journey":[{"date":"2024-02-05","symbol":"NLCINDIA","name":"NLC INDIA LIMITED","type":"buy","qty":5.0,"price":280.65,"total":1403.25,"broker":"groww","avg_after":280.65,"running_qty":5.0},{"date":"2025-10-20","symbol":"NLCINDIA","name":"NLC INDIA LIMITED","type":"sell","qty":5.0,"price":264.65,"total":1323.25,"broker":"groww","avg_cost":280.65,"pnl":-80.0,"running_qty":0.0}]},"IRB":{"name":"IRB INFRA DEV LTD.","symbol":"IRB","total_bought_qty":17.0,"total_sold_qty":17.0,"held_qty":0.0,"total_invested":1171.45,"total_received":1277.55,"avg_cost":68.91,"realized_pnl":106.1,"current_invested":0,"journey":[{"date":"2024-02-05","symbol":"IRB","name":"IRB INFRA DEV LTD.","type":"buy","qty":10.0,"price":68.95,"total":689.5,"broker":"groww","avg_after":68.95,"running_qty":10.0},{"date":"2024-04-12","symbol":"IRB","name":"IRB INFRA DEV LTD.","type":"buy","qty":7.0,"price":68.85,"total":481.95,"broker":"groww","avg_after":68.91,"running_qty":17.0},{"date":"2024-06-10","symbol":"IRB","name":"IRB INFRA DEV LTD.","type":"sell","qty":17.0,"price":75.15,"total":1277.55,"broker":"groww","avg_cost":68.91,"pnl":106.1,"running_qty":0.0}]},"NMDC":{"name":"NMDC LTD.","symbol":"NMDC","total_bought_qty":4.0,"total_sold_qty":4.0,"held_qty":0.0,"total_invested":972.0,"total_received":1031.2,"avg_cost":243.0,"realized_pnl":59.2,"current_invested":0,"journey":[{"date":"2024-02-05","symbol":"NMDC","name":"NMDC LTD.","type":"buy","qty":4.0,"price":243.0,"total":972.0,"broker":"groww","avg_after":243.0,"running_qty":4.0},{"date":"2024-06-10","symbol":"NMDC","name":"NMDC LTD.","type":"sell","qty":4.0,"price":257.8,"total":1031.2,"broker":"groww","avg_cost":243.0,"pnl":59.2,"running_qty":0.0}]},"LLOYDSME":{"name":"LLOYDS METALS N ENERGY L","symbol":"LLOYDSME","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":3539.5,"total_received":3650.75,"avg_cost":707.9,"realized_pnl":111.25,"current_invested":0,"journey":[{"date":"2024-04-12","symbol":"LLOYDSME","name":"LLOYDS METALS N ENERGY L","type":"buy","qty":5.0,"price":707.9,"total":3539.5,"broker":"groww","avg_after":707.9,"running_qty":5.0},{"date":"2024-06-11","symbol":"LLOYDSME","name":"LLOYDS METALS N ENERGY L","type":"sell","qty":5.0,"price":730.15,"total":3650.75,"broker":"groww","avg_cost":707.9,"pnl":111.25,"running_qty":0.0}]},"PNBHOUSING":{"name":"PNB HOUSING FIN LTD.","symbol":"PNBHOUSING","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":3944.0,"total_received":3924.5,"avg_cost":788.8,"realized_pnl":-19.5,"current_invested":0,"journey":[{"date":"2024-04-26","symbol":"PNBHOUSING","name":"PNB HOUSING FIN LTD.","type":"buy","qty":5.0,"price":788.8,"total":3944.0,"broker":"groww","avg_after":788.8,"running_qty":5.0},{"date":"2024-07-31","symbol":"PNBHOUSING","name":"PNB HOUSING FIN LTD.","type":"sell","qty":5.0,"price":784.9,"total":3924.5,"broker":"groww","avg_cost":788.8,"pnl":-19.5,"running_qty":0.0}]},"ANDHRAPAP":{"name":"ANDHRA PAPER LIMITED","symbol":"ANDHRAPAP","total_bought_qty":3.0,"total_sold_qty":3.0,"held_qty":0.0,"total_invested":1605.0,"total_received":1561.59,"avg_cost":535.0,"realized_pnl":-43.41,"current_invested":0,"journey":[{"date":"2024-04-26","symbol":"ANDHRAPAP","name":"ANDHRA PAPER LIMITED","type":"buy","qty":3.0,"price":535.0,"total":1605.0,"broker":"groww","avg_after":535.0,"running_qty":3.0},{"date":"2024-05-06","symbol":"ANDHRAPAP","name":"ANDHRA PAPER LIMITED","type":"sell","qty":3.0,"price":520.53,"total":1561.59,"broker":"groww","avg_cost":535.0,"pnl":-43.41,"running_qty":0.0}]},"DOLATALGO":{"name":"DOLAT ALGOTECH LIMITED","symbol":"DOLATALGO","total_bought_qty":11.0,"total_sold_qty":11.0,"held_qty":0.0,"total_invested":1197.79,"total_received":1266.1,"avg_cost":108.89,"realized_pnl":68.31,"current_invested":0,"journey":[{"date":"2024-04-26","symbol":"DOLATALGO","name":"DOLAT ALGOTECH LIMITED","type":"buy","qty":11.0,"price":108.89,"total":1197.79,"broker":"groww","avg_after":108.89,"running_qty":11.0},{"date":"2024-05-03","symbol":"DOLATALGO","name":"DOLAT ALGOTECH LIMITED","type":"sell","qty":11.0,"price":115.1,"total":1266.1,"broker":"groww","avg_cost":108.89,"pnl":68.31,"running_qty":0.0}]},"TEXINFRA":{"name":"TEXMACO INFRA & HOLDG LTD","symbol":"TEXINFRA","total_bought_qty":23.0,"total_sold_qty":23.0,"held_qty":0.0,"total_invested":2648.45,"total_received":2894.32,"avg_cost":115.15,"realized_pnl":245.87,"current_invested":0,"journey":[{"date":"2024-05-21","symbol":"TEXINFRA","name":"TEXMACO INFRA & HOLDG LTD","type":"buy","qty":23.0,"price":115.15,"total":2648.45,"broker":"groww","avg_after":115.15,"running_qty":23.0},{"date":"2024-06-10","symbol":"TEXINFRA","name":"TEXMACO INFRA & HOLDG LTD","type":"sell","qty":23.0,"price":125.84,"total":2894.32,"broker":"groww","avg_cost":115.15,"pnl":245.87,"running_qty":0.0}]},"GRSE":{"name":"GARDEN REACH SHIP&ENG LTD","symbol":"GRSE","total_bought_qty":3.0,"total_sold_qty":3.0,"held_qty":0.0,"total_invested":4387.05,"total_received":4236.99,"avg_cost":1462.35,"realized_pnl":-150.06,"current_invested":0,"journey":[{"date":"2024-05-27","symbol":"GRSE","name":"GARDEN REACH SHIP&ENG LTD","type":"buy","qty":3.0,"price":1462.35,"total":4387.05,"broker":"groww","avg_after":1462.35,"running_qty":3.0},{"date":"2024-06-03","symbol":"GRSE","name":"GARDEN REACH SHIP&ENG LTD","type":"sell","qty":3.0,"price":1412.33,"total":4236.99,"broker":"groww","avg_cost":1462.35,"pnl":-150.06,"running_qty":0.0}]},"PRECWIRE":{"name":"PRECISION WIRES INDIA LTD","symbol":"PRECWIRE","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":2979.0,"total_received":3110.0,"avg_cost":148.95,"realized_pnl":131.0,"current_invested":0,"journey":[{"date":"2024-06-20","symbol":"PRECWIRE","name":"PRECISION WIRES INDIA LTD","type":"buy","qty":20.0,"price":148.95,"total":2979.0,"broker":"groww","avg_after":148.95,"running_qty":20.0},{"date":"2024-06-21","symbol":"PRECWIRE","name":"PRECISION WIRES INDIA LTD","type":"sell","qty":20.0,"price":155.5,"total":3110.0,"broker":"groww","avg_cost":148.95,"pnl":131.0,"running_qty":0.0}]},"EMAMILTD":{"name":"EMAMI LIMITED","symbol":"EMAMILTD","total_bought_qty":15.0,"total_sold_qty":15.0,"held_qty":0.0,"total_invested":11336.25,"total_received":10980.55,"avg_cost":755.75,"realized_pnl":-355.7,"current_invested":0,"journey":[{"date":"2024-07-01","symbol":"EMAMILTD","name":"EMAMI LIMITED","type":"buy","qty":10.0,"price":760.35,"total":7603.5,"broker":"groww","avg_after":760.35,"running_qty":10.0},{"date":"2024-07-01","symbol":"EMAMILTD","name":"EMAMI LIMITED","type":"buy","qty":5.0,"price":746.55,"total":3732.75,"broker":"groww","avg_after":755.75,"running_qty":15.0},{"date":"2024-07-02","symbol":"EMAMILTD","name":"EMAMI LIMITED","type":"sell","qty":10.0,"price":730.53,"total":7305.3,"broker":"groww","avg_cost":755.75,"pnl":-252.2,"running_qty":5.0},{"date":"2024-07-04","symbol":"EMAMILTD","name":"EMAMI LIMITED","type":"sell","qty":5.0,"price":735.05,"total":3675.25,"broker":"groww","avg_cost":755.75,"pnl":-103.5,"running_qty":0.0}]},"LLOYDSENGG":{"name":"LLOYDS ENGG WORK LIMITED","symbol":"LLOYDSENGG","total_bought_qty":50.0,"total_sold_qty":50.0,"held_qty":0.0,"total_invested":4112.5,"total_received":4600.0,"avg_cost":82.25,"realized_pnl":487.5,"current_invested":0,"journey":[{"date":"2024-07-09","symbol":"LLOYDSENGG","name":"LLOYDS ENGG WORK LIMITED","type":"buy","qty":50.0,"price":82.25,"total":4112.5,"broker":"groww","avg_after":82.25,"running_qty":50.0},{"date":"2024-07-29","symbol":"LLOYDSENGG","name":"LLOYDS ENGG WORK LIMITED","type":"sell","qty":50.0,"price":92.0,"total":4600.0,"broker":"groww","avg_cost":82.25,"pnl":487.5,"running_qty":0.0}]},"GESHIP":{"name":"THE GE SHPG.LTD","symbol":"GESHIP","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":7095.0,"total_received":0,"avg_cost":1419.0,"realized_pnl":0,"current_invested":7095.0,"journey":[{"date":"2024-07-11","symbol":"GESHIP","name":"THE GE SHPG.LTD","type":"buy","qty":5.0,"price":1419.0,"total":7095.0,"broker":"groww","avg_after":1419.0,"running_qty":5.0}]},"SCILAL":{"name":"SHIPPING CORP OF ILA LTD","symbol":"SCILAL","total_bought_qty":30.0,"total_sold_qty":30.0,"held_qty":0.0,"total_invested":2642.3,"total_received":2516.4,"avg_cost":88.08,"realized_pnl":-125.9,"current_invested":0,"journey":[{"date":"2024-07-11","symbol":"SCILAL","name":"SHIPPING CORP OF ILA LTD","type":"buy","qty":20.0,"price":98.12,"total":1962.4,"broker":"groww","avg_after":98.12,"running_qty":20.0},{"date":"2024-07-29","symbol":"SCILAL","name":"SHIPPING CORP OF ILA LTD","type":"sell","qty":20.0,"price":101.07,"total":2021.4,"broker":"groww","avg_cost":98.12,"pnl":59.0,"running_qty":0.0},{"date":"2024-10-16","symbol":"SCILAL","name":"SHIPPING CORP OF ILA LTD","type":"buy","qty":10.0,"price":67.99,"total":679.9,"broker":"groww","avg_after":67.99,"running_qty":10.0},{"date":"2025-08-18","symbol":"SCILAL","name":"SHIPPING CORP OF ILA LTD","type":"sell","qty":10.0,"price":49.5,"total":495.0,"broker":"groww","avg_cost":67.99,"pnl":-184.9,"running_qty":0.0}]},"CANBK":{"name":"CANARA BANK","symbol":"CANBK","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":2287.0,"total_received":2346.0,"avg_cost":114.35,"realized_pnl":59.0,"current_invested":0,"journey":[{"date":"2024-07-11","symbol":"CANBK","name":"CANARA BANK","type":"buy","qty":20.0,"price":114.35,"total":2287.0,"broker":"groww","avg_after":114.35,"running_qty":20.0},{"date":"2024-07-29","symbol":"CANBK","name":"CANARA BANK","type":"sell","qty":20.0,"price":117.3,"total":2346.0,"broker":"groww","avg_cost":114.35,"pnl":59.0,"running_qty":0.0}]},"HAL":{"name":"HINDUSTAN AERONAUTICS LTD","symbol":"HAL","total_bought_qty":1.0,"total_sold_qty":0,"held_qty":1.0,"total_invested":5505.1,"total_received":0,"avg_cost":5505.1,"realized_pnl":0,"current_invested":5505.1,"journey":[{"date":"2024-07-11","symbol":"HAL","name":"HINDUSTAN AERONAUTICS LTD","type":"buy","qty":1.0,"price":5505.1,"total":5505.1,"broker":"groww","avg_after":5505.1,"running_qty":1.0}]},"COCHINSHIP":{"name":"COCHIN SHIPYARD LIMITED","symbol":"COCHINSHIP","total_bought_qty":4.0,"total_sold_qty":4.0,"held_qty":0.0,"total_invested":6938.9,"total_received":6640.0,"avg_cost":1734.72,"realized_pnl":-298.9,"current_invested":0,"journey":[{"date":"2024-08-07","symbol":"COCHINSHIP","name":"COCHIN SHIPYARD LIMITED","type":"buy","qty":1.0,"price":2285.0,"total":2285.0,"broker":"groww","avg_after":2285.0,"running_qty":1.0},{"date":"2024-10-16","symbol":"COCHINSHIP","name":"COCHIN SHIPYARD LIMITED","type":"buy","qty":2.0,"price":1599.9,"total":3199.8,"broker":"groww","avg_after":1828.27,"running_qty":3.0},{"date":"2024-10-22","symbol":"COCHINSHIP","name":"COCHIN SHIPYARD LIMITED","type":"buy","qty":1.0,"price":1454.1,"total":1454.1,"broker":"groww","avg_after":1734.72,"running_qty":4.0},{"date":"2025-09-08","symbol":"COCHINSHIP","name":"COCHIN SHIPYARD LIMITED","type":"sell","qty":4.0,"price":1660.0,"total":6640.0,"broker":"groww","avg_cost":1734.72,"pnl":-298.9,"running_qty":0.0}]},"EVINDIA":{"name":"MIRAEAMC - EVINDIA","symbol":"EVINDIA","total_bought_qty":50.0,"total_sold_qty":50.0,"held_qty":0.0,"total_invested":1600.0,"total_received":1582.5,"avg_cost":32.0,"realized_pnl":-17.5,"current_invested":0,"journey":[{"date":"2024-08-07","symbol":"EVINDIA","name":"MIRAEAMC - EVINDIA","type":"buy","qty":50.0,"price":32.0,"total":1600.0,"broker":"groww","avg_after":32.0,"running_qty":50.0},{"date":"2025-09-12","symbol":"EVINDIA","name":"MIRAEAMC - EVINDIA","type":"sell","qty":50.0,"price":31.65,"total":1582.5,"broker":"groww","avg_cost":32.0,"pnl":-17.5,"running_qty":0.0}]},"AXITA":{"name":"AXITA COTTON LIMITED","symbol":"AXITA","total_bought_qty":100.0,"total_sold_qty":133.0,"held_qty":-33.0,"total_invested":2248.0,"total_received":1669.15,"avg_cost":22.48,"realized_pnl":-1320.69,"current_invested":0,"journey":[{"date":"2024-09-05","symbol":"AXITA","name":"AXITA COTTON LIMITED","type":"buy","qty":100.0,"price":22.48,"total":2248.0,"broker":"groww","avg_after":22.48,"running_qty":100.0},{"date":"2025-12-17","symbol":"AXITA","name":"AXITA COTTON LIMITED","type":"sell","qty":133.0,"price":12.55,"total":1669.15,"broker":"groww","avg_cost":22.48,"pnl":-1320.69,"running_qty":-33.0}]},"MOREPENLAB":{"name":"MOREPEN LAB. LTD","symbol":"MOREPENLAB","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":1865.8,"total_received":1779.8,"avg_cost":93.29,"realized_pnl":-86.0,"current_invested":0.0,"journey":[{"date":"2024-09-05","symbol":"MOREPENLAB","name":"MOREPEN LAB. LTD","type":"buy","qty":20.0,"price":93.29,"total":1865.8,"broker":"groww","avg_after":93.29,"running_qty":20.0},{"date":"2024-09-18","symbol":"MOREPENLAB","name":"MOREPEN LAB. LTD","type":"sell","qty":20.0,"price":88.99,"total":1779.8,"broker":"groww","avg_cost":93.29,"pnl":-86.0,"running_qty":0.0}]},"EPL":{"name":"EPL LIMITED","symbol":"EPL","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":2654.6,"total_received":0,"avg_cost":265.46,"realized_pnl":0,"current_invested":2654.6,"journey":[{"date":"2024-09-09","symbol":"EPL","name":"EPL LIMITED","type":"buy","qty":10.0,"price":265.46,"total":2654.6,"broker":"groww","avg_after":265.46,"running_qty":10.0}]},"BLISSGVS":{"name":"BLISS GVS PHARMA LTD","symbol":"BLISSGVS","total_bought_qty":1.0,"total_sold_qty":1.0,"held_qty":0.0,"total_invested":139.4,"total_received":152.95,"avg_cost":139.4,"realized_pnl":13.55,"current_invested":0,"journey":[{"date":"2024-09-25","symbol":"BLISSGVS","name":"BLISS GVS PHARMA LTD","type":"buy","qty":1.0,"price":139.4,"total":139.4,"broker":"groww","avg_after":139.4,"running_qty":1.0},{"date":"2025-09-18","symbol":"BLISSGVS","name":"BLISS GVS PHARMA LTD","type":"sell","qty":1.0,"price":152.95,"total":152.95,"broker":"groww","avg_cost":139.4,"pnl":13.55,"running_qty":0.0}]},"OLAELEC":{"name":"OLA ELECTRIC MOBILITY LTD","symbol":"OLAELEC","total_bought_qty":20.0,"total_sold_qty":10.0,"held_qty":10.0,"total_invested":1692.1,"total_received":871.9,"avg_cost":84.6,"realized_pnl":-19.8,"current_invested":800.4,"journey":[{"date":"2024-10-08","symbol":"OLAELEC","name":"OLA ELECTRIC MOBILITY LTD","type":"buy","qty":10.0,"price":89.17,"total":891.7,"broker":"groww","avg_after":89.17,"running_qty":10.0},{"date":"2024-10-21","symbol":"OLAELEC","name":"OLA ELECTRIC MOBILITY LTD","type":"sell","qty":10.0,"price":87.19,"total":871.9,"broker":"groww","avg_cost":89.17,"pnl":-19.8,"running_qty":0.0},{"date":"2025-01-06","symbol":"OLAELEC","name":"OLA ELECTRIC MOBILITY LTD","type":"buy","qty":10.0,"price":80.04,"total":800.4,"broker":"groww","avg_after":80.04,"running_qty":10.0}]},"BAJAJHFL":{"name":"BAJAJ HOUSING FINANCE LTD","symbol":"BAJAJHFL","total_bought_qty":15.0,"total_sold_qty":0,"held_qty":15.0,"total_invested":2007.6,"total_received":0,"avg_cost":133.84,"realized_pnl":0,"current_invested":2007.6,"journey":[{"date":"2024-10-15","symbol":"BAJAJHFL","name":"BAJAJ HOUSING FINANCE LTD","type":"buy","qty":10.0,"price":138.41,"total":1384.1,"broker":"groww","avg_after":138.41,"running_qty":10.0},{"date":"2025-01-06","symbol":"BAJAJHFL","name":"BAJAJ HOUSING FINANCE LTD","type":"buy","qty":5.0,"price":124.7,"total":623.5,"broker":"groww","avg_after":133.84,"running_qty":15.0}]},"CLEAN":{"name":"CLEAN SCIENCE & TECH LTD","symbol":"CLEAN","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":3014.25,"total_received":0,"avg_cost":1507.12,"realized_pnl":0,"current_invested":3014.25,"journey":[{"date":"2024-10-16","symbol":"CLEAN","name":"CLEAN SCIENCE & TECH LTD","type":"buy","qty":1.0,"price":1606.5,"total":1606.5,"broker":"groww","avg_after":1606.5,"running_qty":1.0},{"date":"2024-12-30","symbol":"CLEAN","name":"CLEAN SCIENCE & TECH LTD","type":"buy","qty":1.0,"price":1407.75,"total":1407.75,"broker":"groww","avg_after":1507.12,"running_qty":2.0}]},"GREENPOWER":{"name":"ORIENT GREEN POWER CO LTD","symbol":"GREENPOWER","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":396.8,"total_received":323.8,"avg_cost":19.84,"realized_pnl":-73.0,"current_invested":0,"journey":[{"date":"2024-10-17","symbol":"GREENPOWER","name":"ORIENT GREEN POWER CO LTD","type":"buy","qty":20.0,"price":19.84,"total":396.8,"broker":"groww","avg_after":19.84,"running_qty":20.0},{"date":"2025-02-01","symbol":"GREENPOWER","name":"ORIENT GREEN POWER CO LTD","type":"sell","qty":20.0,"price":16.19,"total":323.8,"broker":"groww","avg_cost":19.84,"pnl":-73.0,"running_qty":0.0}]},"TITAGARH":{"name":"TITAGARH RAIL SYSTEMS LTD","symbol":"TITAGARH","total_bought_qty":2.0,"total_sold_qty":0,"held_qty":2.0,"total_invested":2289.3,"total_received":0,"avg_cost":1144.65,"realized_pnl":0,"current_invested":2289.3,"journey":[{"date":"2024-10-21","symbol":"TITAGARH","name":"TITAGARH RAIL SYSTEMS LTD","type":"buy","qty":1.0,"price":1186.85,"total":1186.85,"broker":"groww","avg_after":1186.85,"running_qty":1.0},{"date":"2025-01-06","symbol":"TITAGARH","name":"TITAGARH RAIL SYSTEMS LTD","type":"buy","qty":1.0,"price":1102.45,"total":1102.45,"broker":"groww","avg_after":1144.65,"running_qty":2.0}]},"HDFCSILVER":{"name":"HDFCAMC - HDFCSILVER","symbol":"HDFCSILVER","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":1886.0,"total_received":1880.4,"avg_cost":94.3,"realized_pnl":-5.6,"current_invested":0,"journey":[{"date":"2024-10-21","symbol":"HDFCSILVER","name":"HDFCAMC - HDFCSILVER","type":"buy","qty":20.0,"price":94.3,"total":1886.0,"broker":"groww","avg_after":94.3,"running_qty":20.0},{"date":"2024-10-21","symbol":"HDFCSILVER","name":"HDFCAMC - HDFCSILVER","type":"sell","qty":20.0,"price":94.02,"total":1880.4,"broker":"groww","avg_cost":94.3,"pnl":-5.6,"running_qty":0.0}]},"GANGESSECU":{"name":"GANGES SECURITIES LIMITED","symbol":"GANGESSECU","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":1009.7,"total_received":1012.8,"avg_cost":201.94,"realized_pnl":3.1,"current_invested":0,"journey":[{"date":"2024-10-21","symbol":"GANGESSECU","name":"GANGES SECURITIES LIMITED","type":"buy","qty":5.0,"price":201.94,"total":1009.7,"broker":"groww","avg_after":201.94,"running_qty":5.0},{"date":"2024-10-21","symbol":"GANGESSECU","name":"GANGES SECURITIES LIMITED","type":"sell","qty":5.0,"price":202.56,"total":1012.8,"broker":"groww","avg_cost":201.94,"pnl":3.1,"running_qty":0.0}]},"NETWEB":{"name":"NETWEB TECH INDIA LTD","symbol":"NETWEB","total_bought_qty":1.0,"total_sold_qty":1.0,"held_qty":0.0,"total_invested":2779.45,"total_received":2778.95,"avg_cost":2779.45,"realized_pnl":-0.5,"current_invested":0,"journey":[{"date":"2024-10-21","symbol":"NETWEB","name":"NETWEB TECH INDIA LTD","type":"buy","qty":1.0,"price":2779.45,"total":2779.45,"broker":"groww","avg_after":2779.45,"running_qty":1.0},{"date":"2024-10-21","symbol":"NETWEB","name":"NETWEB TECH INDIA LTD","type":"sell","qty":1.0,"price":2778.95,"total":2778.95,"broker":"groww","avg_cost":2779.45,"pnl":-0.5,"running_qty":0.0}]},"ORIENTCEM":{"name":"ORIENT CEMENT LTD.","symbol":"ORIENTCEM","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":1805.0,"total_received":0,"avg_cost":361.0,"realized_pnl":0,"current_invested":1805.0,"journey":[{"date":"2024-10-22","symbol":"ORIENTCEM","name":"ORIENT CEMENT LTD.","type":"buy","qty":5.0,"price":361.0,"total":1805.0,"broker":"groww","avg_after":361.0,"running_qty":5.0}]},"DLF":{"name":"DLF LIMITED","symbol":"DLF","total_bought_qty":3.0,"total_sold_qty":0,"held_qty":3.0,"total_invested":2270.45,"total_received":0,"avg_cost":756.82,"realized_pnl":0,"current_invested":2270.45,"journey":[{"date":"2024-10-22","symbol":"DLF","name":"DLF LIMITED","type":"buy","qty":2.0,"price":830.6,"total":1661.2,"broker":"groww","avg_after":830.6,"running_qty":2.0},{"date":"2025-04-07","symbol":"DLF","name":"DLF LIMITED","type":"buy","qty":1.0,"price":609.25,"total":609.25,"broker":"groww","avg_after":756.82,"running_qty":3.0}]},"HUDCO":{"name":"HSG & URBAN DEV CORPN LTD","symbol":"HUDCO","total_bought_qty":5.0,"total_sold_qty":5.0,"held_qty":0.0,"total_invested":1007.0,"total_received":1130.5,"avg_cost":201.4,"realized_pnl":123.5,"current_invested":0,"journey":[{"date":"2024-10-22","symbol":"HUDCO","name":"HSG & URBAN DEV CORPN LTD","type":"buy","qty":5.0,"price":201.4,"total":1007.0,"broker":"groww","avg_after":201.4,"running_qty":5.0},{"date":"2025-09-18","symbol":"HUDCO","name":"HSG & URBAN DEV CORPN LTD","type":"sell","qty":5.0,"price":226.1,"total":1130.5,"broker":"groww","avg_cost":201.4,"pnl":123.5,"running_qty":0.0}]},"RAYMOND":{"name":"RAYMOND LTD","symbol":"RAYMOND","total_bought_qty":1.0,"total_sold_qty":0,"held_qty":1.0,"total_invested":1605.3,"total_received":0,"avg_cost":1605.3,"realized_pnl":0,"current_invested":1605.3,"journey":[{"date":"2024-10-22","symbol":"RAYMOND","name":"RAYMOND LTD","type":"buy","qty":1.0,"price":1605.3,"total":1605.3,"broker":"groww","avg_after":1605.3,"running_qty":1.0}]},"BHEL":{"name":"BHEL","symbol":"BHEL","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":2386.0,"total_received":0,"avg_cost":238.6,"realized_pnl":0,"current_invested":2386.0,"journey":[{"date":"2024-10-22","symbol":"BHEL","name":"BHEL","type":"buy","qty":10.0,"price":238.6,"total":2386.0,"broker":"groww","avg_after":238.6,"running_qty":10.0}]},"PNGJL":{"name":"P N GADGIL JEWELLERS LTD","symbol":"PNGJL","total_bought_qty":3.0,"total_sold_qty":0,"held_qty":3.0,"total_invested":2088.9,"total_received":0,"avg_cost":696.3,"realized_pnl":0,"current_invested":2088.9,"journey":[{"date":"2024-10-22","symbol":"PNGJL","name":"P N GADGIL JEWELLERS LTD","type":"buy","qty":2.0,"price":708.95,"total":1417.9,"broker":"groww","avg_after":708.95,"running_qty":2.0},{"date":"2025-01-06","symbol":"PNGJL","name":"P N GADGIL JEWELLERS LTD","type":"buy","qty":1.0,"price":671.0,"total":671.0,"broker":"groww","avg_after":696.3,"running_qty":3.0}]},"BDL":{"name":"BHARAT DYNAMICS LIMITED","symbol":"BDL","total_bought_qty":1.0,"total_sold_qty":1.0,"held_qty":0.0,"total_invested":1012.6,"total_received":1538.1,"avg_cost":1012.6,"realized_pnl":525.5,"current_invested":0,"journey":[{"date":"2024-10-28","symbol":"BDL","name":"BHARAT DYNAMICS LIMITED","type":"buy","qty":1.0,"price":1012.6,"total":1012.6,"broker":"groww","avg_after":1012.6,"running_qty":1.0},{"date":"2025-10-20","symbol":"BDL","name":"BHARAT DYNAMICS LIMITED","type":"sell","qty":1.0,"price":1538.1,"total":1538.1,"broker":"groww","avg_cost":1012.6,"pnl":525.5,"running_qty":0.0}]},"INOXWIND":{"name":"INOX WIND LIMITED","symbol":"INOXWIND","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":1032.45,"total_received":0,"avg_cost":206.49,"realized_pnl":0,"current_invested":1032.45,"journey":[{"date":"2024-10-28","symbol":"INOXWIND","name":"INOX WIND LIMITED","type":"buy","qty":5.0,"price":206.49,"total":1032.45,"broker":"groww","avg_after":206.49,"running_qty":5.0}]},"KPIGREEN":{"name":"KPI GREEN ENERGY LIMITED","symbol":"KPIGREEN","total_bought_qty":3.0,"total_sold_qty":0,"held_qty":3.0,"total_invested":2229.45,"total_received":0,"avg_cost":743.15,"realized_pnl":0,"current_invested":2229.45,"journey":[{"date":"2024-10-28","symbol":"KPIGREEN","name":"KPI GREEN ENERGY LIMITED","type":"buy","qty":3.0,"price":743.15,"total":2229.45,"broker":"groww","avg_after":743.15,"running_qty":3.0}]},"SCI":{"name":"SHIPPING CORP OF INDIA LT","symbol":"SCI","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":2006.5,"total_received":0,"avg_cost":200.65,"realized_pnl":0,"current_invested":2006.5,"journey":[{"date":"2024-10-28","symbol":"SCI","name":"SHIPPING CORP OF INDIA LT","type":"buy","qty":10.0,"price":200.65,"total":2006.5,"broker":"groww","avg_after":200.65,"running_qty":10.0}]},"GROWWEV":{"name":"GROWWAMC - GROWWEV","symbol":"GROWWEV","total_bought_qty":150.0,"total_sold_qty":50.0,"held_qty":100.0,"total_invested":4510.0,"total_received":1602.0,"avg_cost":30.07,"realized_pnl":24.0,"current_invested":2932.0,"journey":[{"date":"2024-10-28","symbol":"GROWWEV","name":"GROWWAMC - GROWWEV","type":"buy","qty":50.0,"price":31.56,"total":1578.0,"broker":"groww","avg_after":31.56,"running_qty":50.0},{"date":"2025-09-18","symbol":"GROWWEV","name":"GROWWAMC - GROWWEV","type":"sell","qty":50.0,"price":32.04,"total":1602.0,"broker":"groww","avg_cost":31.56,"pnl":24.0,"running_qty":0.0},{"date":"2026-01-29","symbol":"GROWWEV","name":"GROWWAMC - GROWWEV","type":"buy","qty":100.0,"price":29.32,"total":2932.0,"broker":"groww","avg_after":29.32,"running_qty":100.0}]},"GROWWDEFNC":{"name":"GROWWAMC - GROWWDEFNC","symbol":"GROWWDEFNC","total_bought_qty":20.0,"total_sold_qty":20.0,"held_qty":0.0,"total_invested":1218.4,"total_received":1504.0,"avg_cost":60.92,"realized_pnl":285.6,"current_invested":0,"journey":[{"date":"2024-10-28","symbol":"GROWWDEFNC","name":"GROWWAMC - GROWWDEFNC","type":"buy","qty":20.0,"price":60.92,"total":1218.4,"broker":"groww","avg_after":60.92,"running_qty":20.0},{"date":"2025-09-01","symbol":"GROWWDEFNC","name":"GROWWAMC - GROWWDEFNC","type":"sell","qty":20.0,"price":75.2,"total":1504.0,"broker":"groww","avg_cost":60.92,"pnl":285.6,"running_qty":0.0}]},"KRN":{"name":"KRN HEAT EXCHANGE N REF L","symbol":"KRN","total_bought_qty":2.0,"total_sold_qty":2.0,"held_qty":0.0,"total_invested":1437.4,"total_received":1671.06,"avg_cost":718.7,"realized_pnl":233.66,"current_invested":0,"journey":[{"date":"2024-12-30","symbol":"KRN","name":"KRN HEAT EXCHANGE N REF L","type":"buy","qty":2.0,"price":718.7,"total":1437.4,"broker":"groww","avg_after":718.7,"running_qty":2.0},{"date":"2025-10-20","symbol":"KRN","name":"KRN HEAT EXCHANGE N REF L","type":"sell","qty":2.0,"price":835.53,"total":1671.06,"broker":"groww","avg_cost":718.7,"pnl":233.66,"running_qty":0.0}]},"DRREDDY":{"name":"DR. REDDY S LABORATORIES","symbol":"DRREDDY","total_bought_qty":1.0,"total_sold_qty":1.0,"held_qty":0.0,"total_invested":1094.25,"total_received":1310.9,"avg_cost":1094.25,"realized_pnl":216.65,"current_invested":0,"journey":[{"date":"2025-04-07","symbol":"DRREDDY","name":"DR. REDDY S LABORATORIES","type":"buy","qty":1.0,"price":1094.25,"total":1094.25,"broker":"groww","avg_after":1094.25,"running_qty":1.0},{"date":"2025-09-18","symbol":"DRREDDY","name":"DR. REDDY S LABORATORIES","type":"sell","qty":1.0,"price":1310.9,"total":1310.9,"broker":"groww","avg_cost":1094.25,"pnl":216.65,"running_qty":0.0}]},"MOTHERSON":{"name":"SAMVRDHNA MTHRSN INTL LTD","symbol":"MOTHERSON","total_bought_qty":10.0,"total_sold_qty":15.0,"held_qty":-5.0,"total_invested":1145.7,"total_received":1578.9,"avg_cost":114.57,"realized_pnl":-139.65,"current_invested":0,"journey":[{"date":"2025-04-07","symbol":"MOTHERSON","name":"SAMVRDHNA MTHRSN INTL LTD","type":"buy","qty":10.0,"price":114.57,"total":1145.7,"broker":"groww","avg_after":114.57,"running_qty":10.0},{"date":"2025-10-20","symbol":"MOTHERSON","name":"SAMVRDHNA MTHRSN INTL LTD","type":"sell","qty":15.0,"price":105.26,"total":1578.9,"broker":"groww","avg_cost":114.57,"pnl":-139.65,"running_qty":-5.0}]},"RAYMONDREL":{"name":"RAYMOND REALTY LIMITED","symbol":"RAYMONDREL","total_bought_qty":0,"total_sold_qty":1.0,"held_qty":-1.0,"total_invested":0,"total_received":655.1,"avg_cost":0,"realized_pnl":655.1,"current_invested":0,"journey":[{"date":"2025-08-18","symbol":"RAYMONDREL","name":"RAYMOND REALTY LIMITED","type":"sell","qty":1.0,"price":655.1,"total":655.1,"broker":"groww","avg_cost":0,"pnl":655.1,"running_qty":-1.0}]},"MODEFENCE":{"name":"MOTILALAMC - MODEFENCE","symbol":"MODEFENCE","total_bought_qty":60.0,"total_sold_qty":0,"held_qty":60.0,"total_invested":5311.2,"total_received":0,"avg_cost":88.52,"realized_pnl":0,"current_invested":5311.2,"journey":[{"date":"2026-01-29","symbol":"MODEFENCE","name":"MOTILALAMC - MODEFENCE","type":"buy","qty":60.0,"price":88.52,"total":5311.2,"broker":"groww","avg_after":88.52,"running_qty":60.0}]},"MOENERGY":{"name":"MOTILALAMC - MOENERGY","symbol":"MOENERGY","total_bought_qty":60.0,"total_sold_qty":0,"held_qty":60.0,"total_invested":2115.0,"total_received":0,"avg_cost":35.25,"realized_pnl":0,"current_invested":2115.0,"journey":[{"date":"2026-01-30","symbol":"MOENERGY","name":"MOTILALAMC - MOENERGY","type":"buy","qty":60.0,"price":35.25,"total":2115.0,"broker":"groww","avg_after":35.25,"running_qty":60.0}]},"PFC":{"name":"POWER FIN CORP LTD.","symbol":"PFC","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":1889.75,"total_received":0,"avg_cost":377.95,"realized_pnl":0,"current_invested":1889.75,"journey":[{"date":"2026-02-01","symbol":"PFC","name":"POWER FIN CORP LTD.","type":"buy","qty":5.0,"price":377.95,"total":1889.75,"broker":"groww","avg_after":377.95,"running_qty":5.0}]},"SILVERBEES":{"name":"NIPPONAMC - NETFSILVER","symbol":"SILVERBEES","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":1262.5,"total_received":0,"avg_cost":252.5,"realized_pnl":0,"current_invested":1262.5,"journey":[{"date":"2026-02-01","symbol":"SILVERBEES","name":"NIPPONAMC - NETFSILVER","type":"buy","qty":5.0,"price":252.5,"total":1262.5,"broker":"groww","avg_after":252.5,"running_qty":5.0}]},"BEL":{"name":"BHARAT ELECTRONICS LTD","symbol":"BEL","total_bought_qty":5.0,"total_sold_qty":0,"held_qty":5.0,"total_invested":2290.75,"total_received":0,"avg_cost":458.15,"realized_pnl":0,"current_invested":2290.75,"journey":[{"date":"2026-02-01","symbol":"BEL","name":"BHARAT ELECTRONICS LTD","type":"buy","qty":5.0,"price":458.15,"total":2290.75,"broker":"groww","avg_after":458.15,"running_qty":5.0}]},"NCC":{"name":"NCC LIMITED","symbol":"NCC","total_bought_qty":10.0,"total_sold_qty":0,"held_qty":10.0,"total_invested":1496.25,"total_received":0,"avg_cost":149.62,"realized_pnl":0,"current_invested":1496.25,"journey":[{"date":"2026-02-01","symbol":"NCC","name":"NCC LIMITED","type":"buy","qty":5.0,"price":149.35,"total":746.75,"broker":"groww","avg_after":149.35,"running_qty":5.0},{"date":"2026-02-01","symbol":"NCC","name":"NCC LIMITED","type":"buy","qty":5.0,"price":149.9,"total":749.5,"broker":"groww","avg_after":149.62,"running_qty":10.0}]}};
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+const fI = n => '₹' + Math.abs(+n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fS = n => { const a=Math.abs(n); if(a>=1e5) return '₹'+(n/1e5).toFixed(2)+'L'; if(a>=1e3) return '₹'+(n/1e3).toFixed(1)+'K'; return '₹'+(+n).toFixed(0); };
+const sg = n => n>=0?'+':'';
+const pc = n => n>=0?'var(--accent)':'var(--red)';
+const gc = n => n>=0?'g':'r';
+const ltpMap = {};
+const stocks = () => Object.values(A);
+const holding = () => stocks().filter(s=>s.held_qty>0);
+const sold = () => stocks().filter(s=>s.total_sold_qty>0);
+
+// localStorage helpers
+const lsGet = k => { try{return JSON.parse(localStorage.getItem('meridian_'+k))||null}catch{return null} };
+const lsSet = (k,v) => { try{localStorage.setItem('meridian_'+k,JSON.stringify(v))}catch{} };
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+const PAGES=['dashboard','holding','sold','profit','loss','bought','cashflow','watchlist','regret','notes','goals'];
+let chartsBuilt={};
+
+function showPage(name,el){
+  PAGES.forEach(p=>{
+    document.getElementById('page-'+p).classList.toggle('active',p===name);
+    const t=document.getElementById('ntab-'+p);
+    if(t) t.classList.toggle('active',p===name);
+  });
+  if(name==='dashboard')   renderDashboard();
+  if(name==='holding')     renderHolding('all');
+  if(name==='sold')        renderSold('all');
+  if(name==='profit')      renderProfit('all');
+  if(name==='loss')        renderLoss('all');
+  if(name==='bought')      renderBought();
+  if(name==='cashflow')    renderCashFlow();
+  if(name==='watchlist')   renderWatchlist();
+  if(name==='regret')      renderRegret();
+  if(name==='notes')       renderNotes();
+  if(name==='goals')       renderGoals();
+}
+
+// ═══════════════════════════════════════════
+// BANNER HELPER
+// ═══════════════════════════════════════════
+function makeBanner(left,stats,isLoss){
+  return `<div class="pnl-banner${isLoss?' loss-banner':''}">
+    <div class="pnl-main"><div class="pnl-main-label">${left.label}</div><div class="pnl-main-val" style="color:${pc(left.val)}">${sg(left.val)}${fI(left.val)}</div></div>
+    ${stats.map(s=>`<div class="pnl-stat"><div class="pnl-stat-val" style="color:${s.color||'var(--text)'}">${s.val}</div><div class="pnl-stat-lbl">${s.lbl}</div></div>`).join('')}
+  </div>`.replace('loss-banner','').replace('pnl-banner','pnl-banner'+(isLoss?' style="background:linear-gradient(135deg,rgba(255,77,109,.07),rgba(255,77,109,.02));border-color:rgba(255,77,109,.2)"':''));
+}
+
+// ═══════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════
+function renderDashboard(){
+  const allS = stocks();
+  const hld = holding();
+  const totalInv = hld.reduce((a,s)=>a+s.current_invested,0);
+  const totalBuy = allS.reduce((a,s)=>a+s.total_invested,0);
+  const totalSell = allS.reduce((a,s)=>a+s.total_received,0);
+  const realized = allS.reduce((a,s)=>a+s.realized_pnl,0);
+  const profitSells = allS.flatMap(s=>s.journey.filter(t=>t.type==='sell'&&(t.pnl||0)>=0));
+  const lossSells = allS.flatMap(s=>s.journey.filter(t=>t.type==='sell'&&(t.pnl||0)<0));
+  const profitAmt = profitSells.reduce((a,t)=>a+(t.pnl||0),0);
+  const lossAmt = lossSells.reduce((a,t)=>a+(t.pnl||0),0);
+
+  // Update badges
+  document.getElementById('nb-holding').textContent = hld.length;
+  document.getElementById('nb-sold').textContent = sold().length;
+  document.getElementById('nb-profit').textContent = allS.filter(s=>s.realized_pnl>0).length;
+  document.getElementById('nb-loss').textContent = allS.filter(s=>s.realized_pnl<0).length;
+
+  document.getElementById('heroStrip').innerHTML = [
+    {label:'Currently Invested',val:fI(totalInv),sub:hld.length+' stocks active',c:'c-gold'},
+    {label:'Total Invested (All Time)',val:fI(totalBuy),sub:allS.reduce((a,s)=>a+s.total_bought_qty,0)+' shares bought',c:'c-blue'},
+    {label:'Total Withdrawn',val:fI(totalSell),sub:allS.reduce((a,s)=>a+s.total_sold_qty,0)+' shares sold',c:'c-green'},
+    {label:'Realized P&L',val:(realized>=0?'+':'')+fI(realized),sub:profitSells.length+' profit · '+lossSells.length+' loss exits',c:realized>=0?'c-green':'c-red',vc:pc(realized)},
+    {label:'Portfolio Stocks',val:allS.length,sub:hld.length+' holding · '+allS.filter(s=>s.held_qty<=0&&s.total_sold_qty>0).length+' exited',c:'c-purple'},
+  ].map(h=>`<div class="hero-card ${h.c}"><div class="hc-label">${h.label}</div><div class="hc-val" style="color:${h.vc||'var(--text)'}">${h.val}</div><div class="hc-sub">${h.sub}</div></div>`).join('');
+
+  document.getElementById('pnlBanner').innerHTML = `
+    <div class="pnl-main"><div class="pnl-main-label">Net Realized P&L</div><div class="pnl-main-val" style="color:${pc(realized)}">${sg(realized)}${fI(realized)}</div></div>
+    <div class="pnl-stat"><div class="pnl-stat-val" style="color:var(--accent)">+${fS(profitAmt)}</div><div class="pnl-stat-lbl">From Profit Sells</div></div>
+    <div class="pnl-stat"><div class="pnl-stat-val" style="color:var(--red)">${fS(lossAmt)}</div><div class="pnl-stat-lbl">From Loss Sells</div></div>
+    <div class="pnl-stat"><div class="pnl-stat-val" style="color:var(--text)">${profitSells.length+lossSells.length}</div><div class="pnl-stat-lbl">Total Sell Events</div></div>
+    <div class="pnl-stat"><div class="pnl-stat-val" style="color:var(--gold)">${fS(totalInv)}</div><div class="pnl-stat-lbl">Still Invested</div></div>`;
+
+  // Top movers
+  const byPnl = allS.filter(s=>s.realized_pnl!==0).sort((a,b)=>b.realized_pnl-a.realized_pnl);
+  const mrow = (s,col) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(26,46,68,.4);cursor:pointer" onclick="openJourney('${s.symbol}')">
+    <div><div style="font-size:12px;font-weight:700;font-family:'Space Mono',monospace">${s.symbol}</div><div style="font-size:10px;color:var(--muted)">${s.name.substring(0,28)}</div></div>
+    <div style="font-size:12px;font-weight:700;color:${col};font-family:'Space Mono',monospace">${sg(s.realized_pnl)}${fI(s.realized_pnl)}</div>
+  </div>`;
+  document.getElementById('topGainers').innerHTML = byPnl.slice(0,5).map(s=>mrow(s,'var(--accent)')).join('');
+  document.getElementById('topLosers').innerHTML = byPnl.slice(-5).reverse().map(s=>mrow(s,'var(--red)')).join('');
+
+  // Segment bar
+  const pA=Math.abs(profitAmt),lA=Math.abs(lossAmt),cI=totalInv,tot=pA+lA+cI;
+  document.getElementById('segBar').innerHTML = `<div class="seg" style="width:${(pA/tot*100).toFixed(1)}%;background:var(--accent)"></div><div class="seg" style="width:${(lA/tot*100).toFixed(1)}%;background:var(--red)"></div><div class="seg" style="width:${(cI/tot*100).toFixed(1)}%;background:var(--gold)"></div>`;
+  document.getElementById('segLegend').innerHTML = `<span style="color:var(--accent)">▌ Profit exits: ${fS(pA)}</span><span style="color:var(--red)">▌ Loss exits: ${fS(lA)}</span><span style="color:var(--gold)">▌ Still invested: ${fS(cI)}</span>`;
+
+  // Sector/exchange breakdown using first letter grouping as proxy
+  const sectorMap = {};
+  hld.forEach(s=>{
+    const key = s.symbol.length>4 ? s.symbol.substring(0,2) : s.symbol.substring(0,1);
+    if(!sectorMap[key]) sectorMap[key]={name:key,val:0};
+    sectorMap[key].val += s.current_invested;
+  });
+  const secArr = Object.values(sectorMap).sort((a,b)=>b.val-a.val).slice(0,10);
+  const maxSec = secArr[0]?.val||1;
+  const secColors=['#00d09c','#3b82f6','#f0b429','#8b5cf6','#ff4d6d','#06b6d4','#10b981','#f97316','#ec4899','#84cc16'];
+  document.getElementById('sectorChart').innerHTML = secArr.map((s,i)=>`<div class="sector-row">
+    <div class="sector-name">${s.name}…</div>
+    <div class="sector-track"><div class="sector-fill" style="width:${(s.val/maxSec*100).toFixed(1)}%;background:${secColors[i%secColors.length]}"></div></div>
+    <div class="sector-val">${fS(s.val)}</div>
+  </div>`).join('');
+
+  if(!chartsBuilt.timeline) buildTimeline();
+  if(!chartsBuilt.donut) buildDonut();
+}
+
+function buildTimeline(){
+  chartsBuilt.timeline=true;
+  const all=stocks().flatMap(s=>s.journey).sort((a,b)=>a.date.localeCompare(b.date));
+  const months={};
+  all.forEach(t=>{const m=t.date.substring(0,7);if(!months[m])months[m]={b:0,s:0};if(t.type==='buy')months[m].b+=t.total;else months[m].s+=t.total;});
+  const labs=Object.keys(months).sort();
+  new Chart(document.getElementById('timelineChart').getContext('2d'),{type:'bar',data:{labels:labs,datasets:[
+    {label:'Invested',data:labs.map(m=>months[m].b),backgroundColor:'rgba(59,130,246,.55)',borderRadius:3},
+    {label:'Received',data:labs.map(m=>months[m].s),backgroundColor:'rgba(0,208,156,.55)',borderRadius:3}
+  ]},options:{responsive:true,plugins:{legend:{labels:{color:'#9bb8cc',font:{size:10},boxWidth:8}}},scales:{x:{ticks:{color:'#4e6d84',font:{size:9},maxTicksLimit:14},grid:{color:'rgba(26,46,68,.5)'}},y:{ticks:{color:'#4e6d84',font:{size:9},callback:v=>fS(v)},grid:{color:'rgba(26,46,68,.5)'},beginAtZero:true}}}});
+}
+
+function buildDonut(){
+  chartsBuilt.donut=true;
+  const hld=holding().sort((a,b)=>b.current_invested-a.current_invested);
+  const top=hld.slice(0,9);
+  const oth=hld.slice(9).reduce((a,s)=>a+s.current_invested,0);
+  const labs=[...top.map(s=>s.symbol),oth>0?'Others':null].filter(Boolean);
+  const data=[...top.map(s=>s.current_invested),oth>0?oth:null].filter(Boolean);
+  const cols=['#00d09c','#3b82f6','#f0b429','#8b5cf6','#ff4d6d','#06b6d4','#10b981','#f97316','#6b7280','#ec4899'];
+  new Chart(document.getElementById('donutChart').getContext('2d'),{type:'doughnut',data:{labels:labs,datasets:[{data,backgroundColor:cols,borderColor:'#0b1520',borderWidth:3,hoverOffset:5}]},options:{responsive:true,cutout:'63%',plugins:{legend:{position:'bottom',labels:{color:'#9bb8cc',font:{size:10,family:'Space Grotesk'},padding:8,boxWidth:8,borderRadius:3}}}}});
+}
+
+// ═══════════════════════════════════════════
+// STOCK CARD BUILDER
+// ═══════════════════════════════════════════
+function sCard(s, extraBadge=''){
+  const avg = s.held_qty>0 ? s.current_invested/s.held_qty : 0;
+  const ltp = ltpMap[s.symbol];
+  const upnl = ltp&&s.held_qty>0?(ltp-avg)*s.held_qty:null;
+  const pnl = s.realized_pnl;
+  const displayPnl = upnl!==null ? upnl : pnl;
+  const pct = s.total_invested>0?(pnl/s.total_invested*100).toFixed(1):0;
+  const isUrgent = urgentSet().has(s.symbol);
+  const heldBadge = s.held_qty>0?`<span class="badge b-hold">${s.held_qty} held</span>`:'<span class="badge b-exit">Exited</span>';
+  return `<div class="scard" onclick="openJourney('${s.symbol}')">
+    <div class="scard-top">
+      <div><div class="scard-sym">${s.symbol}</div><div class="scard-name">${s.name}</div>
+      <div class="scard-badges">${heldBadge}${isUrgent?'<span class="badge b-urgent">⚠️Urgent</span>':''}${extraBadge}</div></div>
+      <div class="scard-pnl">
+        <div class="scard-pnl-val ${gc(pnl)}">${sg(pnl)}${fI(pnl)}</div>
+        <div class="scard-pnl-pct ${gc(pnl)}">${sg(pct)}${pct}%</div>
+        ${upnl!==null?`<div style="font-size:9px;color:var(--gold);margin-top:2px;font-family:'Space Mono',monospace">LTP: ₹${ltp}</div>`:''}
+      </div>
+    </div>
+    <div class="scard-bar"><div class="scard-bar-fill" style="width:${Math.min(100,Math.abs(pct))}%;background:${pc(pnl)}"></div></div>
+    <div class="scard-meta"><span>inv ${fS(s.total_invested)}</span><span>rcv ${fS(s.total_received)}</span></div>
+  </div>`;
+}
+
+let urgentCache=null;
+function urgentSet(){
+  if(urgentCache) return urgentCache;
+  urgentCache=new Set();
+  stocks().forEach(s=>{
+    const sells=s.journey.filter(t=>t.type==='sell'&&(t.pnl||0)<0);
+    const buys=s.journey.filter(t=>t.type==='buy');
+    for(const sell of sells){
+      const recent=buys.filter(b=>b.date<=sell.date);
+      if(recent.length){
+        const days=(new Date(sell.date)-new Date(recent[recent.length-1].date))/(86400000);
+        if(days<120){urgentCache.add(s.symbol);break;}
+      }
+    }
+  });
+  return urgentCache;
+}
+
+// ═══════════════════════════════════════════
+// HOLDING
+// ═══════════════════════════════════════════
+let hFilter='all';
+function fHolding(f,el){hFilter=f;document.querySelectorAll('#page-holding .ftabs .ftab').forEach(b=>b.className='ftab');el.className='ftab on';renderHolding(f);}
+function renderHolding(f){
+  let hld=holding();
+  const totalInv=hld.reduce((a,s)=>a+s.current_invested,0);
+  if(f==='profit') hld=hld.filter(s=>{const l=ltpMap[s.symbol];return l&&(l-s.current_invested/s.held_qty)*s.held_qty>0;});
+  if(f==='loss') hld=hld.filter(s=>{const l=ltpMap[s.symbol];return l&&(l-s.current_invested/s.held_qty)*s.held_qty<0;});
+  hld.sort((a,b)=>b.current_invested-a.current_invested);
+  document.getElementById('holdingCount').textContent=hld.length+' stocks';
+  document.getElementById('holdingBanner').innerHTML=makeBanner({label:'Currently Invested',val:totalInv},[
+    {val:holding().length,lbl:'Holdings',color:'var(--text)'},
+    {val:fS(totalInv),lbl:'Total Value',color:'var(--gold)'},
+    {val:holding().reduce((a,s)=>a+s.held_qty,0).toFixed(0),lbl:'Total Shares',color:'var(--text2)'},
+  ],false);
+  document.getElementById('holdingGrid').innerHTML=hld.map(s=>sCard(s)).join('')||'<div class="empty"><span class="empty-icon">◉</span><div class="empty-text">No holdings match filter</div></div>';
+}
+
+function setLTP(){
+  const sym=document.getElementById('ltpSym').value.trim().toUpperCase();
+  const val=parseFloat(document.getElementById('ltpVal').value);
+  if(sym&&!isNaN(val)&&val>0){ltpMap[sym]=val;renderHolding(hFilter);showToast('LTP set: '+sym+' @ ₹'+val);}
+}
+
+// ═══════════════════════════════════════════
+// SOLD
+// ═══════════════════════════════════════════
+let sFilter='all';
+function fSold(f,el){sFilter=f;document.querySelectorAll('#page-sold .ftabs .ftab').forEach(b=>b.className='ftab');el.className='ftab '+(f==='loss'?'on-red':f==='urgent'?'on-gold':'on');renderSold(f);}
+function renderSold(f){
+  let arr=sold();
+  if(f==='profit') arr=arr.filter(s=>s.realized_pnl>0);
+  if(f==='loss') arr=arr.filter(s=>s.realized_pnl<0);
+  if(f==='urgent') arr=arr.filter(s=>urgentSet().has(s.symbol));
+  arr.sort((a,b)=>Math.abs(b.realized_pnl)-Math.abs(a.realized_pnl));
+  const tot=arr.reduce((a,s)=>a+s.realized_pnl,0);
+  document.getElementById('soldCount').textContent=arr.length+' stocks';
+  document.getElementById('soldBanner').innerHTML=makeBanner({label:'Realized P&L ('+f+')',val:tot},[
+    {val:arr.length,lbl:'Stocks',color:'var(--text)'},
+    {val:fS(arr.reduce((a,s)=>a+s.total_received,0)),lbl:'Total Received',color:'var(--accent)'},
+    {val:arr.filter(s=>s.held_qty>0).length,lbl:'Still Partial Hold',color:'var(--gold)'},
+  ],tot<0);
+  document.getElementById('soldGrid').innerHTML=arr.map(s=>sCard(s)).join('')||'<div class="empty"><span class="empty-icon">↗</span><div class="empty-text">No sold stocks</div></div>';
+}
+
+// ═══════════════════════════════════════════
+// PROFIT / LOSS
+// ═══════════════════════════════════════════
+function fProfit(f,el){document.querySelectorAll('#page-profit .ftabs .ftab').forEach(b=>b.className='ftab');el.className='ftab on';renderProfit(f);}
+function renderProfit(f){
+  let arr=stocks().filter(s=>s.realized_pnl>0);
+  if(f==='realized') arr=arr.filter(s=>s.total_sold_qty>0);
+  if(f==='holding') arr=stocks().filter(s=>s.held_qty>0&&ltpMap[s.symbol]&&(ltpMap[s.symbol]-s.current_invested/s.held_qty)*s.held_qty>0);
+  arr.sort((a,b)=>b.realized_pnl-a.realized_pnl);
+  const tot=arr.reduce((a,s)=>a+s.realized_pnl,0);
+  document.getElementById('profitBanner').innerHTML=makeBanner({label:'Total Profit Made',val:tot},[
+    {val:arr.length,lbl:'Stocks',color:'var(--text)'},
+    {val:fS(tot),lbl:'Net Profit',color:'var(--accent)'},
+    {val:arr.length>0?fS(tot/arr.length):0,lbl:'Avg per Stock',color:'var(--text2)'},
+  ],false);
+  document.getElementById('profitGrid').innerHTML=arr.map(s=>sCard(s)).join('')||'<div class="empty"><span class="empty-icon">▲</span><div class="empty-text">No profitable stocks</div></div>';
+}
+
+function fLoss(f,el){document.querySelectorAll('#page-loss .ftabs .ftab').forEach(b=>b.className='ftab');el.className='ftab '+(f==='urgent'?'on-gold':'on-red');renderLoss(f);}
+function renderLoss(f){
+  let arr=stocks().filter(s=>s.realized_pnl<0);
+  if(f==='realized') arr=arr.filter(s=>s.total_sold_qty>0);
+  if(f==='holding') arr=stocks().filter(s=>s.held_qty>0&&ltpMap[s.symbol]&&(ltpMap[s.symbol]-s.current_invested/s.held_qty)*s.held_qty<0);
+  if(f==='urgent') arr=arr.filter(s=>urgentSet().has(s.symbol));
+  arr.sort((a,b)=>a.realized_pnl-b.realized_pnl);
+  const tot=arr.reduce((a,s)=>a+s.realized_pnl,0);
+  document.getElementById('lossBanner').innerHTML=makeBanner({label:'Total Losses Booked',val:tot},[
+    {val:arr.length,lbl:'Stocks',color:'var(--text)'},
+    {val:fS(Math.abs(tot)),lbl:'Loss Amount',color:'var(--red)'},
+    {val:urgentSet().size,lbl:'Urgent Sales',color:'var(--gold)'},
+  ],true);
+  document.getElementById('lossGrid').innerHTML=arr.map(s=>sCard(s)).join('')||'<div class="empty"><span class="empty-icon">▼</span><div class="empty-text">No loss stocks</div></div>';
+}
+
+// ═══════════════════════════════════════════
+// BUY HISTORY
+// ═══════════════════════════════════════════
+function renderBought(){
+  const buys=stocks().flatMap(s=>s.journey.filter(t=>t.type==='buy').map(t=>({...t,name:s.name}))).sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('buyCount').textContent=buys.length+' trades';
+  document.getElementById('buyTbody').innerHTML=buys.map(t=>`<tr>
+    <td>${t.date}</td><td class="g" style="font-weight:700">${t.symbol}</td>
+    <td style="color:var(--text2);font-family:'Space Grotesk',sans-serif;max-width:200px;overflow:hidden;text-overflow:ellipsis">${t.name.substring(0,30)}</td>
+    <td>${t.qty}</td><td>₹${(+t.price).toFixed(2)}</td><td class="r">₹${(+t.total).toFixed(2)}</td>
+  </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════
+// CASH FLOW
+// ═══════════════════════════════════════════
+function renderCashFlow(){
+  const all=stocks().flatMap(s=>s.journey.map(t=>({...t,name:s.name}))).sort((a,b)=>b.date.localeCompare(a.date));
+  const totalBuy=all.filter(t=>t.type==='buy').reduce((a,t)=>a+t.total,0);
+  const totalSell=all.filter(t=>t.type==='sell').reduce((a,t)=>a+t.total,0);
+  const net=totalSell-totalBuy;
+  const profitFromSells=all.filter(t=>t.type==='sell'&&(t.pnl||0)>0).reduce((a,t)=>a+(t.pnl||0),0);
+  document.getElementById('cfStats').innerHTML=[
+    {label:'Total Invested',val:fI(totalBuy),c:'c-red',vc:'var(--red)'},
+    {label:'Total Received',val:fI(totalSell),c:'c-green',vc:'var(--accent)'},
+    {label:'Net Cash Flow',val:(net>=0?'+':'')+fI(net),c:net>=0?'c-green':'c-red',vc:pc(net)},
+    {label:'Profit from Sells',val:'+'+fI(profitFromSells),c:'c-gold',vc:'var(--gold)'},
+  ].map(h=>`<div class="hero-card ${h.c}"><div class="hc-label">${h.label}</div><div class="hc-val" style="color:${h.vc}">${h.val}</div></div>`).join('');
+  document.getElementById('cfCount').textContent=all.length+' transactions';
+  document.getElementById('cfTbody').innerHTML=all.slice(0,300).map(t=>`<tr>
+    <td>${t.date}</td>
+    <td><span class="badge ${t.type==='buy'?'b-buy':'b-sell'}">${t.type.toUpperCase()}</span></td>
+    <td class="g" style="font-weight:700">${t.symbol}</td>
+    <td style="color:var(--text2);font-family:'Space Grotesk',sans-serif">${(t.name||'').substring(0,22)}</td>
+    <td>${t.qty}</td><td>₹${(+t.price).toFixed(2)}</td>
+    <td style="color:${t.type==='buy'?'var(--red)':'var(--accent)'}">₹${(+t.total).toFixed(2)}</td>
+    <td style="color:${(t.pnl||0)===0?'var(--muted)':(t.pnl||0)>0?'var(--accent)':'var(--red)'}">${t.pnl!=null?((t.pnl>=0?'+':'')+'₹'+Math.abs(t.pnl).toFixed(2)):'—'}</td>
+  </tr>`).join('');
+  if(!chartsBuilt.cf){
+    chartsBuilt.cf=true;
+    const months={};
+    all.forEach(t=>{const m=t.date.substring(0,7);if(!months[m])months[m]={b:0,s:0};if(t.type==='buy')months[m].b+=t.total;else months[m].s+=t.total;});
+    const labs=Object.keys(months).sort();
+    new Chart(document.getElementById('cfChart').getContext('2d'),{type:'bar',data:{labels:labs,datasets:[
+      {label:'Invested',data:labs.map(m=>-months[m].b),backgroundColor:'rgba(255,77,109,.55)',borderRadius:3},
+      {label:'Received',data:labs.map(m=>months[m].s),backgroundColor:'rgba(0,208,156,.55)',borderRadius:3}
+    ]},options:{responsive:true,plugins:{legend:{labels:{color:'#9bb8cc',font:{size:10},boxWidth:8}}},scales:{x:{stacked:true,ticks:{color:'#4e6d84',font:{size:9},maxTicksLimit:14},grid:{color:'rgba(26,46,68,.5)'}},y:{stacked:true,ticks:{color:'#4e6d84',font:{size:9},callback:v=>fS(Math.abs(v))},grid:{color:'rgba(26,46,68,.5)'}}}}}); 
+  }
+}
+
+// ═══════════════════════════════════════════
+// WATCHLIST
+// ═══════════════════════════════════════════
+function addWatchlist(){
+  const sym=document.getElementById('wlSym').value.trim().toUpperCase();
+  const note=document.getElementById('wlNote').value.trim();
+  const ltp=parseFloat(document.getElementById('wlLTP').value)||null;
+  if(!sym){showToast('Enter a symbol');return;}
+  const wl=lsGet('watchlist')||[];
+  if(wl.find(w=>w.sym===sym)){showToast('Already in watchlist');return;}
+  wl.push({sym,note,ltp,added:new Date().toISOString().slice(0,10)});
+  lsSet('watchlist',wl);
+  document.getElementById('wlSym').value='';document.getElementById('wlNote').value='';document.getElementById('wlLTP').value='';
+  renderWatchlist();showToast('Added '+sym+' to watchlist');
+}
+function removeWatchlist(sym){
+  lsSet('watchlist',(lsGet('watchlist')||[]).filter(w=>w.sym!==sym));renderWatchlist();
+}
+function renderWatchlist(){
+  const wl=lsGet('watchlist')||[];
+  const el=document.getElementById('watchlistItems');
+  if(!wl.length){el.innerHTML='<div class="empty"><span class="empty-icon">👁</span><div class="empty-text">Add stocks to watch. They\'ll show your avg cost & P&L if you hold them.</div></div>';return;}
+  el.innerHTML=wl.map(w=>{
+    const own=A[w.sym];
+    const ownInfo=own&&own.held_qty>0?`<span class="badge b-hold" style="margin-left:8px">Holding ${own.held_qty} @ avg ₹${(own.current_invested/own.held_qty).toFixed(2)}</span>`:'';
+    const ltp=w.ltp||ltpMap[w.sym];
+    const ltpTxt=ltp?`<span style="color:var(--gold);font-family:'Space Mono',monospace;font-weight:700">₹${ltp}</span>`:'<span style="color:var(--muted);font-size:11px">No LTP</span>';
+    return `<div class="wl-card">
+      <div style="flex:1"><div class="wl-sym">${w.sym} ${ownInfo}</div><div class="wl-note">${w.note||'No note'} · Added ${w.added}</div></div>
+      <div class="wl-ltp">${ltpTxt}</div>
+      <button class="wl-del" onclick="removeWatchlist('${w.sym}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// REGRET CALCULATOR
+// ═══════════════════════════════════════════
+function renderRegret(){
+  const lossSells=stocks().filter(s=>s.realized_pnl<0&&s.total_sold_qty>0);
+  const el=document.getElementById('regretList');
+  el.innerHTML=`<p style="font-size:12px;color:var(--muted);margin-bottom:16px">Stocks you sold at a loss — enter today's market price to see what you missed out on (or saved from further decline).</p>`+
+  lossSells.sort((a,b)=>a.realized_pnl-b.realized_pnl).map(s=>{
+    const sellEvents=s.journey.filter(t=>t.type==='sell'&&(t.pnl||0)<0);
+    const avgSellPrice=sellEvents.reduce((a,t)=>a+(t.price*t.qty),0)/sellEvents.reduce((a,t)=>a+t.qty,0);
+    const totalQtySold=sellEvents.reduce((a,t)=>a+t.qty,0);
+    return `<div class="regret-card">
+      <div class="regret-header">${s.symbol} — ${s.name.substring(0,40)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:10px;font-family:'Space Mono',monospace">
+        Sold ${totalQtySold} shares · Avg sell price: ₹${avgSellPrice.toFixed(2)} · P&L booked: <span class="r">${fI(s.realized_pnl)}</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <input class="ltp-in" type="number" placeholder="Current market price ₹" id="rgt_${s.symbol}"
+          style="flex:1" onchange="calcRegret('${s.symbol}',${totalQtySold},${avgSellPrice.toFixed(2)},${s.realized_pnl},this.value)">
+      </div>
+      <div class="regret-result" id="rgt_res_${s.symbol}" style="display:none"></div>
+    </div>`;
+  }).join('');
+}
+function calcRegret(sym,qty,avgSell,bookedPnl,currentPrice){
+  currentPrice=parseFloat(currentPrice);
+  if(isNaN(currentPrice)||currentPrice<=0) return;
+  const wouldBePnl=(currentPrice-avgSell)*qty;
+  const diff=wouldBePnl-bookedPnl;
+  const el=document.getElementById('rgt_res_'+sym);
+  el.style.display='block';
+  if(currentPrice>avgSell){
+    el.innerHTML=`😔 <span style="color:var(--red)">Regret!</span> If held, you'd have <span style="color:var(--accent)">+${fI(wouldBePnl)}</span> instead of <span style="color:var(--red)">${fI(bookedPnl)}</span>.<br>You missed out on <span style="color:var(--accent)">${fI(diff)}</span> extra profit.`;
+  } else {
+    el.innerHTML=`✅ <span style="color:var(--accent)">Good decision!</span> Stock is now at ₹${currentPrice.toFixed(2)} vs your sell at ₹${avgSell.toFixed(2)}.<br>By selling you <strong style="color:var(--accent)">saved</strong> an additional <span style="color:var(--accent)">${fI(Math.abs(diff))}</span> in losses.`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// NOTES
+// ═══════════════════════════════════════════
+function addNote(){
+  const stock=document.getElementById('noteStock').value.trim().toUpperCase();
+  const title=document.getElementById('noteTitle').value.trim();
+  const text=document.getElementById('noteText').value.trim();
+  if(!text){showToast('Write something first');return;}
+  const notes=lsGet('notes')||[];
+  notes.unshift({id:Date.now(),stock,title:title||'Note',text,date:new Date().toISOString().slice(0,10)});
+  lsSet('notes',notes);
+  document.getElementById('noteStock').value='';document.getElementById('noteTitle').value='';document.getElementById('noteText').value='';
+  renderNotes();showToast('Note saved!');
+}
+function deleteNote(id){lsSet('notes',(lsGet('notes')||[]).filter(n=>n.id!==id));renderNotes();}
+function renderNotes(){
+  const notes=lsGet('notes')||[];
+  const el=document.getElementById('notesList');
+  if(!notes.length){el.innerHTML='<div class="empty"><span class="empty-icon">📝</span><div class="empty-text">No notes yet. Add trade analysis, reminders, or strategy notes.</div></div>';return;}
+  el.innerHTML=notes.map(n=>`<div class="note-card">
+    <div class="note-header">
+      <div><span class="note-sym">${n.stock||'GENERAL'}</span> <span style="font-size:12px;font-weight:600;color:var(--text);margin-left:8px">${n.title}</span></div>
+      <div style="display:flex;align-items:center;gap:10px"><span class="note-date">${n.date}</span><button onclick="deleteNote(${n.id})" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px">✕</button></div>
+    </div>
+    <div class="note-text">${n.text}</div>
+  </div>`).join('');
+}
+
+// ═══════════════════════════════════════════
+// GOALS
+// ═══════════════════════════════════════════
+function addGoal(){
+  const name=document.getElementById('goalName').value.trim();
+  const target=parseFloat(document.getElementById('goalTarget').value);
+  const deadline=document.getElementById('goalDeadline').value;
+  if(!name||!target){showToast('Enter name and target');return;}
+  const goals=lsGet('goals')||[];
+  goals.push({id:Date.now(),name,target,deadline,created:new Date().toISOString().slice(0,10)});
+  lsSet('goals',goals);
+  document.getElementById('goalName').value='';document.getElementById('goalTarget').value='';document.getElementById('goalDeadline').value='';
+  renderGoals();showToast('Goal added!');
+}
+function deleteGoal(id){lsSet('goals',(lsGet('goals')||[]).filter(g=>g.id!==id));renderGoals();}
+function renderGoals(){
+  const goals=lsGet('goals')||[];
+  const realized=stocks().reduce((a,s)=>a+s.realized_pnl,0);
+  const el=document.getElementById('goalsList');
+  if(!goals.length){el.innerHTML='<div class="empty"><span class="empty-icon">🎯</span><div class="empty-text">Set profit targets, portfolio size goals, or savings milestones.</div></div>';return;}
+  el.innerHTML=goals.map(g=>{
+    const pct=Math.min(100,(realized/g.target)*100);
+    const daysLeft=g.deadline?Math.ceil((new Date(g.deadline)-new Date())/(86400000)):null;
+    return `<div class="goal-card">
+      <div class="goal-header">
+        <div class="goal-name">${g.name}</div>
+        <div style="display:flex;align-items:center;gap:10px"><div class="goal-target">Target: ${fI(g.target)}</div><button onclick="deleteGoal(${g.id})" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px">✕</button></div>
+      </div>
+      <div class="goal-bar"><div class="goal-fill" style="width:${pct.toFixed(1)}%"></div></div>
+      <div class="goal-meta">
+        <span>Progress: ${fI(realized)} / ${fI(g.target)} (${pct.toFixed(1)}%)</span>
+        <span>${daysLeft!==null?(daysLeft>0?daysLeft+' days left':'Deadline passed!'):'No deadline'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+// JOURNEY MODAL
+// ═══════════════════════════════════════════
+function openJourney(sym){
+  const s=A[sym];if(!s)return;
+  document.getElementById('jSym').textContent=sym;
+  document.getElementById('jName').textContent=s.name+' · Groww';
+  const avg=s.held_qty>0?s.current_invested/s.held_qty:0;
+  const ltp=ltpMap[sym];
+  const upnl=ltp&&s.held_qty>0?(ltp-avg)*s.held_qty:null;
+  document.getElementById('jStats').innerHTML=`
+    <div class="mstat"><div class="mstat-val">${s.total_bought_qty}</div><div class="mstat-lbl">Bought</div></div>
+    <div class="mstat"><div class="mstat-val" style="color:var(--red)">${s.total_sold_qty}</div><div class="mstat-lbl">Sold</div></div>
+    <div class="mstat"><div class="mstat-val" style="color:var(--gold)">${s.held_qty}</div><div class="mstat-lbl">Holding</div></div>
+    <div class="mstat"><div class="mstat-val ${gc(s.realized_pnl)}">${sg(s.realized_pnl)}${fS(s.realized_pnl)}</div><div class="mstat-lbl">Realized P&L</div></div>
+    <div class="mstat"><div class="mstat-val" style="color:${upnl!==null?pc(upnl):'var(--gold)'}">${upnl!==null?(sg(upnl)+fS(upnl)):(s.held_qty>0?'₹'+avg.toFixed(2):'—')}</div><div class="mstat-lbl">${upnl!==null?'Unrlzd P&L':'Avg Cost'}</div></div>`;
+
+  let html='',rQ=0,rC=0,jN=1;
+  s.journey.forEach((t,i)=>{
+    const d=new Date(t.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+    if(t.type==='buy'){
+      rQ+=t.qty;rC+=t.total;
+      const na=rQ>0?rC/rQ:0;
+      html+=`<div class="jnode"><div class="jdot buy">B</div><div class="jcard">
+        <div class="jcard-date">${d}</div>
+        <div class="jcard-action" style="color:var(--accent)">🟢 BUY ${t.qty} shares @ ₹${(+t.price).toFixed(2)}</div>
+        <div class="jcard-detail">Total: ₹${(+t.total).toFixed(2)}</div>
+      </div></div>`;
+      if(i>0&&s.journey.slice(0,i).some(p=>p.type==='buy')){
+        html+=`<div class="jnode"><div class="jdot avg">∅</div><div class="javg">Running avg: ₹${na.toFixed(2)} · ${rQ} shares held</div></div>`;
+      }
+    } else {
+      const as=rQ>0?rC/rQ:0;
+      const pnl=(t.price-as)*t.qty;
+      rC=Math.max(0,rC-as*t.qty);rQ-=t.qty;
+      html+=`<div class="jnode"><div class="jdot sell">S</div><div class="jcard">
+        <div class="jcard-date">${d}</div>
+        <div class="jcard-action" style="color:var(--red)">🔴 SELL ${t.qty} shares @ ₹${(+t.price).toFixed(2)}</div>
+        <div class="jcard-detail">Received: ₹${(+t.total).toFixed(2)} · Avg buy was: ₹${as.toFixed(2)}</div>
+        <div class="jcard-pnl" style="color:${pc(pnl)}">${pnl>=0?'▲ PROFIT':'▼ LOSS'}: ${sg(pnl)}₹${Math.abs(pnl).toFixed(2)}</div>
+      </div></div>`;
+      if(rQ<=0){html+=`<div class="jnode"><div class="jdot done">✓</div><div class="jmile">Journey ${jN++} complete</div></div>`;}
+    }
+  });
+  if(rQ>0){
+    const an=rC/rQ;
+    html+=`<div class="jnode"><div class="jdot avg">◉</div><div class="javg">Currently holding ${rQ} shares · Avg ₹${an.toFixed(2)}${ltp?`<br><span style="color:${pc(upnl)}">LTP ₹${ltp} · Unrealized ${sg(upnl)}₹${Math.abs(upnl).toFixed(2)}</span>`:'<br>Set LTP in Holding tab'}</div></div>`;
+  }
+  document.getElementById('jBody').innerHTML=`<div class="journey">${html}</div>`;
+  document.getElementById('journeyOverlay').classList.add('open');
+}
+function closeJourney(){document.getElementById('journeyOverlay').classList.remove('open');}
+
+// ═══════════════════════════════════════════
+// SEARCH + SORT TABLE HELPERS
+// ═══════════════════════════════════════════
+function searchGrid(gridId,q){
+  const q2=q.toLowerCase();
+  document.querySelectorAll('#'+gridId+' .scard').forEach(c=>{
+    const txt=(c.textContent||'').toLowerCase();
+    c.style.display=txt.includes(q2)?'':'none';
+  });
+}
+let sortDir={};
+function sortTable(tbodyId,col,type){
+  const tbody=document.getElementById(tbodyId);
+  const rows=[...tbody.querySelectorAll('tr')];
+  const key=tbodyId+'_'+col;
+  sortDir[key]=sortDir[key]==='asc'?'desc':'asc';
+  rows.sort((a,b)=>{
+    const av=a.cells[col]?.textContent.replace(/[₹,]/g,'').trim()||'';
+    const bv=b.cells[col]?.textContent.replace(/[₹,]/g,'').trim()||'';
+    const cmp=type==='num'?(parseFloat(av)||0)-(parseFloat(bv)||0):av.localeCompare(bv);
+    return sortDir[key]==='asc'?cmp:-cmp;
+  });
+  rows.forEach(r=>tbody.appendChild(r));
+}
+function filterTable(tbodyId,q){
+  const q2=q.toLowerCase();
+  document.querySelectorAll('#'+tbodyId+' tr').forEach(r=>{r.style.display=(r.textContent||'').toLowerCase().includes(q2)?'':' none';});
+}
+
+// ═══════════════════════════════════════════
+// IMPORT
+// ═══════════════════════════════════════════
+let impRows=[],impFile=null;
+function openImport(){document.getElementById('importOverlay').classList.add('open');}
+function closeImport(){document.getElementById('importOverlay').classList.remove('open');impRows=[];impFile=null;document.getElementById('impBtn').disabled=true;document.getElementById('impInfo').style.display='none';}
+
+function handleImport(e){
+  impFile=e.target.files[0];if(!impFile)return;
+  const ext=impFile.name.split('.').pop().toLowerCase();
+  document.getElementById('impInfo').style.display='block';
+  document.getElementById('impInfo').innerHTML=`<div style="background:rgba(0,208,156,.06);border:1px solid rgba(0,208,156,.18);border-radius:8px;padding:9px 13px;font-size:12px">📂 <strong>${impFile.name}</strong> · Reading...</div>`;
+  if(['xlsx','xls'].includes(ext)){
+    const r=new FileReader();
+    r.onload=ev=>{
+      try{
+        const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array',cellDates:true});
+        const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false});
+        const KW=['symbol','scrip','stock','qty','quantity','price','date','type','buy','sell'];
+        let hIdx=0,best=-1;
+        raw.forEach((row,i)=>{if(i>25)return;const sc=row.filter(c=>KW.some(k=>String(c).toLowerCase().includes(k))).length;if(sc>best){best=sc;hIdx=i;}});
+        const hdrs=raw[hIdx].map(h=>String(h).trim().toLowerCase());
+        const rows=[];
+        for(let i=hIdx+1;i<raw.length;i++){if(raw[i].every(c=>String(c).trim()===''))continue;const o={};hdrs.forEach((h,j)=>{o[h]=String(raw[i][j]||'').trim();});rows.push(o);}
+        impRows=rows;
+        document.getElementById('impInfo').innerHTML=`<div style="background:rgba(0,208,156,.06);border:1px solid rgba(0,208,156,.18);border-radius:8px;padding:9px 13px;font-size:12px">✅ <strong>${impFile.name}</strong> · ${rows.length} rows · ${hdrs.filter(h=>h).length} columns</div>`;
+        document.getElementById('impBtn').disabled=rows.length===0;
+        document.getElementById('impBtn').textContent=`Import ${rows.length} Rows`;
+      }catch(err){document.getElementById('impInfo').innerHTML=`<div style="color:var(--red);font-size:12px">❌ ${err.message}</div>`;}
+    };
+    r.readAsArrayBuffer(impFile);
+  } else {
+    const r=new FileReader();
+    r.onload=ev=>{
+      const text=ev.target.result;
+      const lines=text.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+      if(lines.length<2){document.getElementById('impInfo').innerHTML='<div style="color:var(--red);font-size:12px">No data found</div>';return;}
+      const d1=lines[0].split(',').length,d2=lines[0].split(';').length,d3=lines[0].split('\t').length;
+      const delim=d3>d2&&d3>d1?'\t':d2>d1?';':',';
+      const hdrs=lines[0].split(delim).map(h=>h.trim().toLowerCase().replace(/^"|"$/g,''));
+      const rows=lines.slice(1).map(line=>{const vals=line.split(delim);const o={};hdrs.forEach((h,j)=>{o[h]=(vals[j]||'').trim().replace(/^"|"$/g,'');});return o;}).filter(o=>Object.values(o).some(v=>v));
+      impRows=rows;
+      document.getElementById('impInfo').innerHTML=`<div style="background:rgba(0,208,156,.06);border:1px solid rgba(0,208,156,.18);border-radius:8px;padding:9px 13px;font-size:12px">✅ <strong>${impFile.name}</strong> · ${rows.length} rows</div>`;
+      document.getElementById('impBtn').disabled=rows.length===0;
+      document.getElementById('impBtn').textContent=`Import ${rows.length} Rows`;
+    };
+    r.readAsText(impFile);
+  }
+}
+
+function processImport(){
+  if(!impRows.length)return;
+  const wrap=document.getElementById('impBarWrap'),bar=document.getElementById('impBar'),stat=document.getElementById('impStatus');
+  wrap.style.display='block';stat.style.display='block';document.getElementById('impBtn').disabled=true;
+  let p=0;const iv=setInterval(()=>{p=Math.min(90,p+20);bar.style.width=p+'%';stat.textContent='Processing '+Math.floor(p/100*impRows.length)+' rows...';},80);
+  setTimeout(()=>{clearInterval(iv);bar.style.width='100%';stat.textContent='Done! Reload page with new data file to update.';showToast('✅ '+impRows.length+' rows read successfully');},800);
+}
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+function showToast(msg){
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),3000);
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+document.getElementById('navDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+renderDashboard();
+</script>
+</body>
+</html>
